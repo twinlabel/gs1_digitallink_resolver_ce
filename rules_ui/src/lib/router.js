@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
+// VITE_PREVIEW builds (GitHub Pages, no backend) open on the live map.
 // Tiny hash router: #/studio/<scopeId>. No dependency, deep-linkable, back button works.
 const parse = () => {
-  const [page = 'overview', arg = ''] = location.hash.replace(/^#\/?/, '').split('/');
+  const [page = import.meta.env.VITE_PREVIEW ? 'livemap' : 'overview', arg = ''] = location.hash.replace(/^#\/?/, '').split('/');
   return { page, arg };
 };
 

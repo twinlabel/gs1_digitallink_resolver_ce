@@ -109,6 +109,10 @@ Placeholder pages are marked "Soon" in the sidebar and list what is planned; the
 
 Live scan map: a demo with simulated scans (no real data) of ten Pernod Ricard brands on a dotted world map. Bottles are SVG illustrations, flags come from `country-flag-icons`. `#/livemap` runs inside the dashboard; `#/livemap/screen` is a chromeless full-screen view for digital signage (Esc returns). Data lives in `src/lib/live-demo.js`.
 
+Guided setup ("Start here"): a product with no links opens a step-by-step view instead of an empty graph (Start here → Product page → Languages → More links → Done); it can be reopened from the **Guide** button in the graph header. It explains GS1 link types and language support, requires one `gs1:pip` product page, then offers recipes, sustainability, certificates, packaging, safety/allergens plus unscored ideas (instructions, support, product registration). It writes normal links, so they appear in the graph. Code: `components/start-here.jsx`.
+
+Completeness score (per GTIN): product page 40%, product page in 2+ languages 10%, and 10% each for recipes, sustainability, certificates, packaging, safety/allergens, up to 100%. Inherited links count and are labelled with their origin; a brand shows the average of its products. Shown on Brands & products and in the graph header. Weights and types live in `src/lib/completeness.js` (tested in `src/completeness.test.mjs`). Demo products at 0%, 40% and 90% are seeded under the Nordic Bakery brand (`rules_service/src/seed.py`).
+
 Icons: the DuoIcons set (`@duo-icons/react`, requires React 19). It has no arrows, chevrons or search glyphs, so those few utility icons come from `lucide-react`. The shadcn components in `src/components/ui` were copied from the shadcn registry sources.
 
 ## TODO (coming)
