@@ -4,6 +4,10 @@ export const getUser = () => user;
 export const setUser = (u) => { user = u; localStorage.setItem('rules-user', u); };
 
 async function call(method, path, body) {
+  if (import.meta.env.VITE_PREVIEW) {
+    const { previewCall } = await import('./lib/preview-api.js');
+    return previewCall(method, path, body, user);
+  }
   const res = await fetch('/rules-api' + path, {
     method,
     headers: { 'Content-Type': 'application/json', 'X-User': user },

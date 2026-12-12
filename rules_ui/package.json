@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test src/layout.test.mjs"
+    "test": "node --test src/layout.test.mjs",
+    "preview:assets": "mkdir -p public/preview/pyodide && cp node_modules/pyodide/pyodide.mjs node_modules/pyodide/pyodide.asm.js node_modules/pyodide/pyodide.asm.wasm node_modules/pyodide/python_stdlib.zip node_modules/pyodide/pyodide-lock.json public/preview/pyodide/"
   },
   "dependencies": {
     "@dagrejs/dagre": "^1.1.4",
@@ -33,6 +34,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^4.3.4",
+    "pyodide": "^0.27.7",
     "tailwindcss": "^4.3.5",
     "vite": "^5.4.11"
   }
