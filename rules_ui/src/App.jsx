@@ -1,83 +1,82 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { api, getUser, setUser } from './api.js';
-import Tree from './Tree.jsx';
-import GraphView from './GraphView.jsx';
-import Simulator from './Simulator.jsx';
-import Editor from './Editor.jsx';
-import Publish from './Publish.jsx';
+import React, { useEffect, useRef, useState } from 'react';
+import { ThemeProvider } from 'next-themes';
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { Toaster } from '@/components/ui/sonner';
+import { AppSidebar } from '@/components/app-sidebar.jsx';
+import { SiteHeader } from '@/components/site-header.jsx';
+import { CommandMenu } from '@/components/command-menu.jsx';
+import { ComingSoon } from '@/components/coming-soon.jsx';
+import { OverviewPage } from '@/pages/overview.jsx';
+import { StudioPage } from '@/pages/studio.jsx';
+import { ProductsPage } from '@/pages/products.jsx';
+import { PublishingPage } from '@/pages/publishing.jsx';
+import { ChecksPage } from '@/pages/checks.jsx';
+import { WorkspaceProvider, useWorkspace } from '@/lib/workspace.jsx';
+import { useRoute } from '@/lib/router.js';
+import { ALL_ITEMS, byId } from '@/nav.js';
 
-const DEMO_USERS = ['admin@nordicfoods.example', 'anna@nordicfoods.example', 'vera@nordicfoods.example', 'admin@othercorp.example'];
-
-export default function App() {
-  const [user, setUserState] = useState(getUser());
-  const [meta, setMeta] = useState(null);
-  const [tenant, setTenant] = useState(null);
-  const [roles, setRoles] = useState([]);
-  const [tree, setTree] = useState(null);
-  const [sid, setSid] = useState(null);
-  const [view, setView] = useState(null);
-  const [tab, setTab] = useState('test');
-  const [highlight, setHighlight] = useState([]);
-  const [selectedLink, setSelectedLink] = useState(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => { api.meta().then(setMeta).catch(() => {}); }, []);
+// "G" then a letter jumps between pages, like the shortcuts shown in the ⌘K menu.
+function useGoShortcuts(go) {
+  const armed = useRef(0);
   useEffect(() => {
-    setError(''); setTree(null); setView(null); setSid(null);
-    api.me().then((me) => {
-      const m = me.memberships[0];
-      if (!m) { setError('This user has no access to any tenant.'); return; }
-      setRoles(me.memberships.map((x) => x.role));
-      setTenant(m.tenant_id);
-      return api.tree(m.tenant_id).then((t) => { setTree(t); setSid(t.id); });
-    }).catch((e) => setError(e.message));
-  }, [user]);
+    const on = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = e.target.tagName;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || e.target.isContentEditable) return;
+      const k = e.key.toLowerCase();
+      if (k === 'g') { armed.current = Date.now(); return; }
+      if (Date.now() - armed.current < 900) {
+        const hit = ALL_ITEMS.find((i) => i.kbd && i.kbd.endsWith(k.toUpperCase()));
+        if (hit) go(hit.id);
+        armed.current = 0;
+      }
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [go]);
+}
 
-  const load = useCallback(() => {
-    if (!tenant || !sid) return Promise.resolve();
-    return api.scope(tenant, sid).then((v) => { setView(v); }).catch((e) => setError(e.message));
-  }, [tenant, sid]);
-  useEffect(() => { setHighlight([]); setSelectedLink(null); load(); }, [load]);
+function Shell() {
+  const [route, go] = useRoute();
+  const [search, setSearch] = useState(false);
+  const ws = useWorkspace();
+  useGoShortcuts(go);
+  const item = byId(route.page);
 
-  const reloadAll = async () => {
-    await load();
-    if (tenant) api.tree(tenant).then(setTree).catch(() => {});
-  };
-  const canEdit = roles.includes('corporate_admin') || (roles.includes('brand_manager') && view?.scope.kind !== 'tenant');
+  let body;
+  if (!item) body = <OverviewPage go={go} />;
+  else if (!item.live) body = <ComingSoon item={item} go={go} />;
+  else if (route.page === 'overview') body = <OverviewPage go={go} />;
+  else if (route.page === 'studio' || route.page === 'simulator') body = <StudioPage key={route.page} page={route.page} arg={route.arg} go={go} />;
+  else if (route.page === 'products') body = <ProductsPage go={go} />;
+  else if (route.page === 'publishing') body = <PublishingPage go={go} />;
+  else if (route.page === 'checks') body = <ChecksPage go={go} />;
 
   return (
-    <div className="app">
-      <header>
-        <h1>Resolver rules · what happens when a product is scanned</h1>
-        <label style={{ margin: 0, color: '#fff' }}>Signed in as&nbsp;
-          <select value={user} onChange={(e) => { setUser(e.target.value); setUserState(e.target.value); }}>
-            {DEMO_USERS.map((u) => <option key={u}>{u}</option>)}
-          </select>
-        </label>
-      </header>
-      <nav>
-        <h3>Products</h3>
-        <Tree node={tree} selected={sid} onSelect={setSid} />
-      </nav>
-      <main>
-        {error && <div className="issue" style={{ margin: 12 }}>{error}</div>}
-        {view && (
-          <>
-            <div className="crumbs">{view.breadcrumb.map((b) => b.name).join(' › ')}</div>
-            <GraphView graph={view.graph} highlight={highlight} selectedLink={selectedLink} onSelectLink={(id) => { setSelectedLink(id); setTab('edit'); }} />
-          </>
+    <SidebarProvider>
+      <AppSidebar page={item ? route.page : 'overview'} go={go} />
+      <SidebarInset className="min-w-0">
+        <SiteHeader page={item ? route.page : 'overview'} arg={route.arg} go={go} openSearch={() => setSearch(true)} />
+        {ws.error && (
+          <div className="m-6 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{ws.error}</div>
         )}
-      </main>
-      <aside>
-        <div className="tabs">
-          {[['test', 'Test a scan'], ['edit', 'Edit'], ['publish', 'Publish']].map(([k, t]) => (
-            <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>
-          ))}
-        </div>
-        {view && tab === 'test' && <Simulator tid={tenant} sid={sid} meta={meta} onResult={setHighlight} />}
-        {view && tab === 'edit' && <Editor tid={tenant} view={view} selectedLink={selectedLink} canEdit={canEdit} reload={reloadAll} meta={meta} />}
-        {view && tab === 'publish' && <Publish tid={tenant} view={view} canEdit={canEdit} />}
-      </aside>
-    </div>
+        {body}
+      </SidebarInset>
+      <CommandMenu open={search} setOpen={setSearch} go={go} />
+    </SidebarProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+      <TooltipProvider delayDuration={150}>
+        <WorkspaceProvider>
+          <Shell />
+        </WorkspaceProvider>
+        <Toaster richColors position="bottom-right" />
+      </TooltipProvider>
+    </ThemeProvider>
   );
 }

@@ -1,0 +1,57 @@
+import React, { useEffect, useMemo } from 'react';
+import { ReactFlow, Background, BackgroundVariant, Controls, useReactFlow, ReactFlowProvider } from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import { useTheme } from 'next-themes';
+import { nodeTypes } from '@/nodes.jsx';
+import { layout } from '@/layout.js';
+
+function Inner({ graph, highlight, selectedLink, onSelectLink, scopeId }) {
+  const { resolvedTheme } = useTheme();
+  const { fitView } = useReactFlow();
+  const { nodes, edges } = useMemo(() => {
+    const laid = layout(graph);
+    const on = new Set(highlight || []);
+    const hasPath = on.size > 0;
+    return {
+      nodes: laid.nodes.map((n) => ({
+        ...n,
+        selected: n.id === `link:${selectedLink}`,
+        data: { ...n.data, highlight: on.has(n.id), dim: hasPath && !on.has(n.id) },
+      })),
+      edges: laid.edges.map((e) => {
+        const lit = on.has(e.source) && on.has(e.target);
+        return {
+          ...e, type: 'smoothstep', animated: lit, className: lit ? 'on' : '',
+          labelStyle: { fontSize: 11 },
+          style: hasPath && !lit ? { opacity: 0.2 } : undefined,
+        };
+      }),
+    };
+  }, [graph, highlight, selectedLink]);
+
+  // Re-frame when switching level so a new graph never opens off-screen.
+  useEffect(() => { const t = setTimeout(() => fitView({ padding: 0.2, duration: 400 }), 30); return () => clearTimeout(t); }, [scopeId, fitView]);
+
+  // A scan result zooms to the winning path so it stays readable on wide graphs.
+  useEffect(() => {
+    if (!highlight?.length) return undefined;
+    const t = setTimeout(() => fitView({ nodes: highlight.map((id) => ({ id })), padding: 0.35, maxZoom: 1, duration: 500 }), 60);
+    return () => clearTimeout(t);
+  }, [highlight, fitView]);
+
+  return (
+    <ReactFlow
+      nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.2 }} minZoom={0.2}
+      colorMode={resolvedTheme === 'dark' ? 'dark' : 'light'}
+      nodesDraggable={false} nodesConnectable={false} proOptions={{ hideAttribution: true }}
+      onNodeClick={(_, n) => n.type === 'link' && onSelectLink(n.id.replace('link:', ''))}
+    >
+      <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="var(--graph-dots)" />
+      <Controls showInteractive={false} position="bottom-left" />
+    </ReactFlow>
+  );
+}
+
+export default function GraphView(props) {
+  return <ReactFlowProvider><Inner {...props} /></ReactFlowProvider>;
+}

@@ -1,0 +1,117 @@
+import React, { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useSidebar } from '@/components/ui/sidebar';
+import { Pill } from '@/components/ui-bits.jsx';
+import GraphView from '@/components/graph-view.jsx';
+import { ScopeTree } from '@/components/scope-tree.jsx';
+import { SimulatorPanel } from '@/components/simulator-panel.jsx';
+import { EditorPanel } from '@/components/editor-panel.jsx';
+import { PublishPanel } from '@/components/publish-panel.jsx';
+import { NewScopeButton } from '@/components/new-scope.jsx';
+import { useWorkspace } from '@/lib/workspace.jsx';
+
+const KIND = { tenant: 'Corporation', brand: 'Brand', sku: 'Product', qualifier: 'Batch / serial' };
+
+// The core screen: tree on the left, rule graph in the middle, inspector on the right.
+// `mode` only decides which inspector tab opens first; the Rule graph and Scan simulator
+// pages are the same workspace.
+export function StudioPage({ page, arg, go }) {
+  const ws = useWorkspace();
+  const defaultTab = page === 'simulator' ? 'test' : 'rules';
+  const [tab, setTab] = useState(defaultTab);
+  const [highlight, setHighlight] = useState([]);
+  const [selectedLink, setSelectedLink] = useState(null);
+
+  const sid = arg && ws.scopeById[arg] ? arg : ws.tree?.id;
+  const node = sid ? ws.scopeById[sid] : null;
+  const view = sid ? ws.views[sid] : null;
+  const edit = node ? ws.canEdit(node.kind) : false;
+
+  // The graph needs room: fold the sidebar to icons while this page is open, then restore it.
+  const { open, setOpen } = useSidebar();
+  useEffect(() => {
+    const was = open;
+    setOpen(false);
+    return () => setOpen(was);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => { setTab(defaultTab); }, [defaultTab]);
+  useEffect(() => { setHighlight([]); setSelectedLink(null); }, [sid]);
+
+  if (!ws.tree || !view) {
+    return (
+      <div className="grid h-[calc(100svh-3.5rem)] grid-cols-[16rem_1fr_22rem] gap-px">
+        <Skeleton className="rounded-none" /><Skeleton className="rounded-none" /><Skeleton className="rounded-none" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-[calc(100svh-3.5rem)] min-h-0">
+      <aside className="hidden w-64 shrink-0 flex-col border-r bg-card/50 lg:flex">
+        <div className="flex items-center justify-between px-4 pt-3">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Products</h2>
+          <NewScopeButton parent={node} canEdit={edit} className="h-7 px-2 text-xs" />
+        </div>
+        <ScopeTree selected={sid} onSelect={(id) => go(page, id)} />
+      </aside>
+
+      <section className="relative min-w-0 flex-1 bg-background">
+        <GraphView graph={view.graph} highlight={highlight} selectedLink={selectedLink} scopeId={sid}
+          onSelectLink={(id) => { setSelectedLink(id); setTab('rules'); }} />
+
+        <div className="pointer-events-none absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-col gap-2">
+          <div className="pointer-events-auto rounded-xl border bg-card/90 p-3 shadow-sm backdrop-blur">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              {view.breadcrumb.map((b, i) => (
+                <React.Fragment key={b.id}>
+                  {i > 0 && <span>›</span>}
+                  <button className="hover:text-foreground hover:underline" onClick={() => go(page, b.id)}>{b.name}</button>
+                </React.Fragment>
+              ))}
+            </div>
+            <div className="mt-1 flex items-center gap-2">
+              <h2 className="text-base font-semibold tracking-tight">{node.name}</h2>
+              <Pill tone="info">{KIND[node.kind]}</Pill>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+              <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm border-[1.5px] border-foreground/70 bg-card" /> Set here</span>
+              <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm border-[1.5px] border-dashed border-muted-foreground bg-muted" /> Inherited</span>
+              <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm bg-accent ring-2 ring-ring/60" /> Winning path</span>
+            </div>
+            <div className="mt-2 text-[11px] text-muted-foreground">
+              Narrowing order (fixed): <b className="text-foreground">Media type → Language → Market</b>
+            </div>
+          </div>
+        </div>
+
+        {highlight.length > 0 && (
+          <Button size="sm" variant="secondary" className="absolute top-3 right-3 shadow-sm" onClick={() => setHighlight([])}>
+            <X className="size-4" /> Clear highlight
+          </Button>
+        )}
+      </section>
+
+      <aside className="hidden w-[24rem] shrink-0 flex-col border-l bg-card/50 md:flex">
+        <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-0">
+          <TabsList className="m-3 grid grid-cols-3">
+            <TabsTrigger value="test">Test a scan</TabsTrigger>
+            <TabsTrigger value="rules">Rules</TabsTrigger>
+            <TabsTrigger value="publish">Publish</TabsTrigger>
+          </TabsList>
+          <div className="min-h-0 flex-1 overflow-auto px-4 pb-6">
+            <TabsContent value="test"><SimulatorPanel tid={ws.tid} sid={sid} onResult={setHighlight} /></TabsContent>
+            <TabsContent value="rules">
+              <EditorPanel tid={ws.tid} view={view} selectedLink={selectedLink} canEdit={edit} reload={ws.refresh} meta={ws.meta} />
+            </TabsContent>
+            <TabsContent value="publish"><PublishPanel tid={ws.tid} view={view} node={node} canEdit={edit} /></TabsContent>
+          </div>
+        </Tabs>
+      </aside>
+    </div>
+  );
+}

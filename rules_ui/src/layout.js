@@ -5,10 +5,10 @@ export const SIZES = {
   fallback: [200, 64], link: [250, 76], outcome: [200, 60],
 };
 
-// Left-to-right auto layout. Returns React Flow nodes/edges with positions.
+// Top-to-bottom auto layout. Returns React Flow nodes/edges with positions.
 export function layout(graph) {
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: 'LR', nodesep: 24, ranksep: 70 });
+  g.setGraph({ rankdir: 'TB', nodesep: 20, ranksep: 46 });
   g.setDefaultEdgeLabel(() => ({}));
   graph.nodes.forEach((n) => {
     const [w, h] = SIZES[n.type] || [200, 60];
