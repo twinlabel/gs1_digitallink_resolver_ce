@@ -1,0 +1,144 @@
+"""SQLite persistence for the rules layer (its own database, separate from the resolver's).
+
+Every query is scoped by tenant_id: callers must pass the tenant from the authorised request.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import threading
+import uuid
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS memberships (
+  user TEXT NOT NULL, tenant_id TEXT NOT NULL, brand_id TEXT, role TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS scopes (
+  id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, kind TEXT NOT NULL, parent_id TEXT,
+  key TEXT, name TEXT NOT NULL, rules TEXT NOT NULL DEFAULT '{}');
+CREATE TABLE IF NOT EXISTS links (
+  id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, scope_id TEXT NOT NULL, linktype TEXT NOT NULL,
+  href TEXT NOT NULL, title TEXT NOT NULL, type TEXT NOT NULL DEFAULT 'text/html',
+  language TEXT, market TEXT);
+CREATE TABLE IF NOT EXISTS publications (
+  scope_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, anchor TEXT NOT NULL, content_hash TEXT NOT NULL,
+  snapshot TEXT NOT NULL, published_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+"""
+
+
+def new_id() -> str:
+    return uuid.uuid4().hex[:10]
+
+
+class Store:
+    def __init__(self, path: str | None = None):
+        path = path or os.environ.get('RULES_DB_PATH', '/data/rules.db')
+        if path != ':memory:':
+            os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.lock = threading.RLock()
+        with self.lock:
+            self.db.executescript(SCHEMA)
+
+    def _all(self, sql, args=()):
+        with self.lock:
+            return [dict(r) for r in self.db.execute(sql, args).fetchall()]
+
+    def _one(self, sql, args=()):
+        rows = self._all(sql, args)
+        return rows[0] if rows else None
+
+    def _run(self, sql, args=()):
+        with self.lock, self.db:
+            self.db.execute(sql, args)
+
+    # tenants / memberships ---------------------------------------------------------------
+    def create_tenant(self, name: str, tenant_id: str | None = None) -> dict:
+        tid = tenant_id or new_id()
+        self._run('INSERT INTO tenants (id, name) VALUES (?, ?)', (tid, name))
+        self.create_scope(tid, 'tenant', None, None, name, scope_id=tid)  # root scope = corporate defaults
+        return {'id': tid, 'name': name}
+
+    def add_member(self, user: str, tenant_id: str, role: str, brand_id: str | None = None):
+        self._run('INSERT INTO memberships (user, tenant_id, brand_id, role) VALUES (?, ?, ?, ?)',
+                  (user, tenant_id, brand_id, role))
+
+    def memberships(self, user: str) -> list[dict]:
+        return self._all('SELECT m.*, t.name AS tenant_name FROM memberships m JOIN tenants t ON t.id = m.tenant_id '
+                         'WHERE m.user = ?', (user,))
+
+    # scopes ----------------------------------------------------------------------------------
+    def create_scope(self, tenant_id, kind, parent_id, key, name, rules=None, scope_id=None) -> dict:
+        sid = scope_id or new_id()
+        self._run('INSERT INTO scopes (id, tenant_id, kind, parent_id, key, name, rules) VALUES (?,?,?,?,?,?,?)',
+                  (sid, tenant_id, kind, parent_id, key, name, json.dumps(rules or {})))
+        return self.get_scope(tenant_id, sid)
+
+    def get_scope(self, tenant_id, scope_id) -> dict | None:
+        row = self._one('SELECT * FROM scopes WHERE id = ? AND tenant_id = ?', (scope_id, tenant_id))
+        if not row:
+            return None
+        row['rules'] = json.loads(row['rules'])
+        row['links'] = self._all('SELECT * FROM links WHERE scope_id = ? AND tenant_id = ? ORDER BY linktype, id',
+                                 (scope_id, tenant_id))
+        return row
+
+    def scopes(self, tenant_id) -> list[dict]:
+        rows = self._all('SELECT * FROM scopes WHERE tenant_id = ? ORDER BY kind, name', (tenant_id,))
+        links = self._all('SELECT * FROM links WHERE tenant_id = ? ORDER BY linktype, id', (tenant_id,))
+        for r in rows:
+            r['rules'] = json.loads(r['rules'])
+            r['links'] = [l for l in links if l['scope_id'] == r['id']]
+        return rows
+
+    def update_scope(self, tenant_id, scope_id, name=None, rules=None):
+        if name is not None:
+            self._run('UPDATE scopes SET name = ? WHERE id = ? AND tenant_id = ?', (name, scope_id, tenant_id))
+        if rules is not None:
+            self._run('UPDATE scopes SET rules = ? WHERE id = ? AND tenant_id = ?',
+                      (json.dumps(rules), scope_id, tenant_id))
+
+    def delete_scope(self, tenant_id, scope_id):
+        for child in self._all('SELECT id FROM scopes WHERE parent_id = ? AND tenant_id = ?', (scope_id, tenant_id)):
+            self.delete_scope(tenant_id, child['id'])
+        self._run('DELETE FROM links WHERE scope_id = ? AND tenant_id = ?', (scope_id, tenant_id))
+        self._run('DELETE FROM publications WHERE scope_id = ? AND tenant_id = ?', (scope_id, tenant_id))
+        self._run('DELETE FROM scopes WHERE id = ? AND tenant_id = ?', (scope_id, tenant_id))
+
+    # links ---------------------------------------------------------------------------------
+    def upsert_link(self, tenant_id, scope_id, link: dict, link_id: str | None = None) -> dict:
+        """A scope has at most one link per (linktype, language, market): the same key overrides."""
+        language, market = link.get('language') or None, link.get('market') or None
+        existing = link_id or (self._one(
+            'SELECT id FROM links WHERE scope_id = ? AND tenant_id = ? AND linktype = ? AND '
+            'COALESCE(language, "") = ? AND COALESCE(market, "") = ?',
+            (scope_id, tenant_id, link['linktype'], language or '', market or '')) or {}).get('id')
+        values = (link['linktype'], link['href'], link['title'], link.get('type') or 'text/html', language, market)
+        if existing:
+            self._run('UPDATE links SET linktype=?, href=?, title=?, type=?, language=?, market=? '
+                      'WHERE id = ? AND scope_id = ? AND tenant_id = ?', values + (existing, scope_id, tenant_id))
+            return {'id': existing}
+        lid = new_id()
+        self._run('INSERT INTO links (id, tenant_id, scope_id, linktype, href, title, type, language, market) '
+                  'VALUES (?,?,?,?,?,?,?,?,?)', (lid, tenant_id, scope_id) + values)
+        return {'id': lid}
+
+    def delete_link(self, tenant_id, scope_id, link_id):
+        self._run('DELETE FROM links WHERE id = ? AND scope_id = ? AND tenant_id = ?', (link_id, scope_id, tenant_id))
+
+    # publications ----------------------------------------------------------------------------
+    def save_publication(self, tenant_id, scope_id, anchor, content_hash, snapshot):
+        self._run('INSERT OR REPLACE INTO publications (scope_id, tenant_id, anchor, content_hash, snapshot) '
+                  'VALUES (?,?,?,?,?)', (scope_id, tenant_id, anchor, content_hash, json.dumps(snapshot)))
+
+    def get_publication(self, tenant_id, scope_id) -> dict | None:
+        row = self._one('SELECT * FROM publications WHERE scope_id = ? AND tenant_id = ?', (scope_id, tenant_id))
+        if row:
+            row['snapshot'] = json.loads(row['snapshot'])
+        return row
+
+    def gtin_taken(self, gtin: str) -> bool:
+        """GTINs are unique across ALL tenants: the resolver has a single shared namespace."""
+        return self._one("SELECT 1 AS x FROM scopes WHERE kind = 'sku' AND key = ?", (gtin,)) is not None
