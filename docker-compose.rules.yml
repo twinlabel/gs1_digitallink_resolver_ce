@@ -1,0 +1,35 @@
+# Rules & visual layer, added on top of the unchanged upstream composition:
+#   docker compose -f docker-compose.yml -f docker-compose.rules.yml up -d --build
+# (works the same with docker-compose.postgres.yml as the first file)
+services:
+  rules-service:
+    build: './rules_service'
+    container_name: rules-service
+    env_file:
+      - .env.example
+    environment:
+      - DATA_ENTRY_URL=http://data-entry-service:3000/api
+      - RULES_DB_PATH=/data/rules.db
+      - SEED_DEMO=1            # demo tenants/brands/SKUs on first start; set to 0 for real use
+      - STRICT_SINGLE_ANSWER=1 # 1 = unlisted-language 300s (warnings) also block publishing; 0 = warn only
+    depends_on:
+      - data-entry-service
+    restart: always
+    volumes:
+      - rules-database-volume:/data
+    networks:
+      - resolver-internal-network
+
+  rules-ui:
+    build: './rules_ui'
+    container_name: rules-ui
+    depends_on:
+      - rules-service
+    restart: always
+    ports:
+      - "8090:80"
+    networks:
+      - resolver-internal-network
+
+volumes:
+  rules-database-volume: {}

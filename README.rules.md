@@ -1,0 +1,105 @@
+# Rules and Visual Layer
+
+A layer on top of GS1 Resolver CE v3. Brand managers define routing rules. These are compiled into ordinary resolver link records and published through the Data Entry API. The rules are shown as a node graph. The resolver stays the decision-maker, and nothing intercepts requests at resolve time.
+
+## Run
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.rules.yml up -d --build
+```
+
+- Rules UI: http://localhost:8090 (demo users are in the header dropdown)
+- Rules API: http://localhost:8090/rules-api (send an `X-User: <email>` header)
+- Resolver: http://localhost:8080 (unchanged)
+
+Tests:
+
+```bash
+cd rules_service && PYTHONPATH=src python -m unittest discover -s tests   # compiler, conflicts, simulator, API, drift, live conformance
+cd rules_ui && npm test && npm run build
+```
+
+The conformance test (`tests/test_conformance.py`) publishes a compiled document to the live resolver. It compares status and `Location` for 336 requests against the simulator, and it skips if the resolver is down.
+
+## Architecture
+
+| Component | Tech | Role |
+|---|---|---|
+| `rules_service/` | Python 3.12, Flask, SQLite (own DB) | Rules source of truth, inheritance, compiler, conflict check, simulator, graph builder, publisher |
+| `rules_ui/` | React 18, React Flow (`@xyflow/react`), dagre | Tree, graph, simulator, editor, publish and drift view |
+| upstream services | unchanged | Data Entry (writes), Web (resolves), MongoDB, NGINX |
+
+`docker-compose.rules.yml` is an overlay, so upstream files stay untouched. The only upstream edit is the removal of a duplicate `pymongo==4.16.0` line in two `requirements.txt` files, which broke the build.
+
+Modules in `rules_service/src`:
+
+- `engine.py`: pure logic. It holds a port of the resolver's matching cascade, inheritance with origin, the compiler, the single-answer validation and the simulator.
+- `store.py`: SQLite (tenants, memberships, scopes, links, publications).
+- `graph.py`: scope → request → link type → language → market → link → outcome graph, with badges and the highlighted path.
+- `publisher.py`: idempotent publish and drift detection.
+- `main.py`: HTTP API. `X-User` is an auth stub. Roles are corporate_admin, brand_manager and viewer. Tenants are strictly isolated, and non-members get 404.
+
+Hierarchy: tenant → brand → SKU (GTIN, 14 digits) → qualifiers (22 → 10 → 21). Rules and links inherit downward and can be overridden at each level. The UI shows the origin of every value (muted means inherited, solid means set here).
+
+### Compiler and publisher
+
+- Each SKU and qualifier entry is compiled into a linkset entry with links ordered so that the resolver's cascade picks the intended one. Market-less links come first, then market-specific ones, then the `und` catch-all last, which becomes `defaultLink`. Inherited links are copied into qualifier entries.
+- Publish computes a content hash and skips if it is unchanged and the live document matches. Otherwise it does DELETE `/api/01/<gtin>` followed by POST `/api/new`. Upstream POST appends links, so it is not idempotent by itself.
+- Drift means the live normalised entries differ from the stored publication snapshot. Publish is blocked on drift unless forced, and the UI offers "Overwrite outside edits".
+- Publish is all-or-nothing and returns 422 when a blocking issue exists.
+
+### Single answer check
+
+Blocking errors (`no-default-linktype`, `no-default-link`, `no-fallback`, `tie`, `ambiguous-qualifiers`) are limited to the configured space, which means the configured languages plus no header, and the configured markets plus none. Warnings are `unlisted` and `market-leak`. By default (`STRICT_SINGLE_ANSWER=1`) warnings block publishing too; set it to `0` to only warn.
+
+## Step 0 findings
+
+**Services (matches upstream).** Four containers on `resolver-internal-network`:
+
+- `data-entry-service`: Flask and flask-restx, port 3000.
+- `web-service`: Flask and flask-restx, port 4000.
+- `frontend-proxy-service`: NGINX, port 8080. It sends `/api/*` to data entry and everything else to web.
+- `database-service`: MongoDB 7 (`resolver_ce.gs1resolver`).
+
+The repo also has `docker-compose.postgres.yml` (`DB_BACKEND=postgres`). Both services are Python 3.12. Data Entry also bundles a Node `gs1-digitallink-toolkit` for syntax validation. The new service uses Python, not Node, to match the repo.
+
+**API.** Swagger is at `/api/docs`. Endpoints: POST `/api/new`, and GET, PUT and DELETE `/api/<ai>/<value>`. Auth is `Authorization: Bearer <SESSION_TOKEN>`.
+
+**Linkset storage.** Documents are keyed `01_<gtin>`.
+
+- Links are stored under full vocabulary URIs such as `https://gs1.org/voc/pip`.
+- Language is stored as `hreflang`, a list.
+- Context is stored as a plain list of strings, for example `["SE"]`. It is matched against the `?context=` query parameter (case-insensitive key).
+- Defaults are stored as `https://gs1.org/voc/defaultLink`. It is built from the last link whose type equals `defaultLinktype`.
+
+**To-verify answers.**
+
+- *Country code:* stored as a plain string in `context`. Browsers don't send `?context=`, so something in front of the resolver has to add it. CE v3 has no country detection.
+- *Qualifier entity with no link of its own:* the resolver does not fall back to GTIN-level links. It returns a 200 with a nested 404 list, or HTTP 500 (an upstream bug). The compiler therefore copies inherited links into each qualifier entry. Nested qualifier entries such as `[22]` and `[22,10]` are ambiguous, because any qualifier in the path matches, so this is blocked.
+
+**Other quirks (verified live).**
+
+- Language matching is exact. `sv-SE` and `sv` are distinct, and quality values are stripped.
+- Language-only matching returns the first document matching the language, regardless of context.
+- A visitor whose language is unconfigured gets 300 when a link type has two or more links. The compiler cannot prevent this, so it is reported as an `unlisted` warning.
+- Market is only a preference, so a market-specific link can leak to other markets (`market-leak`).
+- Requests without an `Accept` header can cause a 400. The simulator assumes `text/html`.
+- The resolver appends the request query string to the redirect.
+
+## Assumptions
+
+- The fork matches upstream v3.0 (confirmed by reading the code and running it).
+- The layer keeps its own SQLite database and never writes to MongoDB directly.
+- `gs1_resolver_how_it_works.html` is not in the repo. The four-step wording from the brief is used in the simulator.
+- GTINs are unique across tenants because the resolver namespace is shared.
+
+## TODO (coming)
+
+Marked in the code as `TODO (coming)`:
+
+- Authentication and SSO (`main.py`, `api.js`)
+- Draft/publish approval workflow (`publisher.py`)
+- Audit log and rollback (`publisher.py`)
+- CSV bulk import and scale testing (`service.py`)
+- GTIN check-digit and other standard validation (`service.py`)
+- Richer link previews (extension point in `graph.py` and `nodes.jsx`)
