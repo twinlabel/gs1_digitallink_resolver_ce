@@ -12,7 +12,7 @@ function Badges({ badges }) {
   return (
     <div className="badges">
       {badges.map((b) => (
-        <span key={b.text} className={`badge ${b.severity}`} title={b.text}>{b.text}</span>
+        <span key={b.text} className={`badge-pill ${b.severity}`} title={b.text}>{b.text}</span>
       ))}
     </div>
   );
@@ -37,15 +37,15 @@ export function RuleNode({ type, data, selected }) {
   const expanded = type === 'link' && (open || data.expanded);
   return (
     <div className={cls} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-      <Handle type="target" position={Position.Left} />
+      <Handle type="target" position={Position.Top} />
       <div className="kind">{KIND_TITLE[type]}{data.isDefault ? ' · default' : ''}</div>
       <div className="label">{data.label}</div>
       {data.sub && <div className="sub">{data.sub}</div>}
       {type === 'link' && <div className="url">{data.href}</div>}
       {origin && <div className="origin">{origin}</div>}
       <Badges badges={data.badges} />
-      {expanded && <div className="popover"><LinkPreview preview={data.preview} /></div>}
-      <Handle type="source" position={Position.Right} />
+      {expanded && <div className="popover-card"><LinkPreview preview={data.preview} /></div>}
+      <Handle type="source" position={Position.Bottom} />
     </div>
   );
 }
