@@ -8,6 +8,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PageHeader, Pill, StatePill } from '@/components/ui-bits.jsx';
 import { NewScopeButton } from '@/components/new-scope.jsx';
+import { ScoreBar } from '@/components/score.jsx';
+import { completeness } from '@/lib/completeness.js';
 import { useWorkspace } from '@/lib/workspace.jsx';
 import { cn } from '@/lib/utils';
 
@@ -25,6 +27,14 @@ export function ProductsPage({ go }) {
   const shown = rows.filter((s) => (level === 'all' || s.kind === level)
     && `${s.name} ${s.key || ''}`.toLowerCase().includes(q.toLowerCase()));
   const tenant = ws.tree;
+
+  // Completeness is per GTIN; a brand shows the average of its products.
+  const scoreOf = (s) => {
+    if (s.kind === 'sku') return ws.views[s.id] ? completeness(ws.views[s.id]).score : null;
+    if (s.kind !== 'brand') return null;
+    const skus = rows.filter((r) => r.kind === 'sku' && r.parent_id === s.id && ws.views[r.id]);
+    return skus.length ? Math.round(skus.reduce((n, r) => n + completeness(ws.views[r.id]).score, 0) / skus.length) : null;
+  };
 
   if (!tenant) return <div className="space-y-3 p-6"><Skeleton className="h-9 w-64" /><Skeleton className="h-96" /></div>;
 
@@ -58,6 +68,7 @@ export function ProductsPage({ go }) {
               <TableHead className="pl-5">Name</TableHead>
               <TableHead>Level</TableHead>
               <TableHead>Own links</TableHead>
+              <TableHead>Completeness</TableHead>
               <TableHead>Default link type</TableHead>
               <TableHead>Checks</TableHead>
               <TableHead>Resolver</TableHead>
@@ -66,7 +77,7 @@ export function ProductsPage({ go }) {
           </TableHeader>
           <TableBody>
             {shown.length === 0 && (
-              <TableRow><TableCell colSpan={7} className="h-32 text-center text-muted-foreground">Nothing matches “{q}”.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={8} className="h-32 text-center text-muted-foreground">Nothing matches “{q}”.</TableCell></TableRow>
             )}
             {shown.map((s) => {
               const v = ws.views[s.id];
@@ -76,6 +87,7 @@ export function ProductsPage({ go }) {
               const errs = (v?.issues || []).filter((i) => i.severity === 'error').length;
               const warns = (v?.issues || []).length - errs;
               const st = ws.statusBySku[s.id];
+              const sc = scoreOf(s);
               return (
                 <TableRow key={s.id} className="group cursor-pointer" onClick={() => go('studio', s.id)}>
                   <TableCell className="pl-5">
@@ -89,6 +101,15 @@ export function ProductsPage({ go }) {
                   </TableCell>
                   <TableCell className="text-muted-foreground">{LABEL[s.kind]}</TableCell>
                   <TableCell className="tabular-nums">{own}</TableCell>
+                  <TableCell>
+                    {sc === null ? <span className="text-muted-foreground">—</span> : (
+                      <div className="flex items-center gap-2">
+                        <ScoreBar score={sc} />
+                        {s.kind === 'brand' && <span className="text-[11px] text-muted-foreground">avg</span>}
+                        {s.kind === 'sku' && sc === 0 && <Pill tone="info">Start here</Pill>}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell>
                     {dl ? <span className={cn('font-mono text-xs', dl.inherited && 'text-muted-foreground')}>{dl.value.replace('gs1:', '')}{dl.inherited && ' · inherited'}</span> : <span className="text-muted-foreground">—</span>}
                   </TableCell>

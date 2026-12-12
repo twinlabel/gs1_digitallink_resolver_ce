@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { Sparkles, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -11,6 +11,9 @@ import { SimulatorPanel } from '@/components/simulator-panel.jsx';
 import { EditorPanel } from '@/components/editor-panel.jsx';
 import { PublishPanel } from '@/components/publish-panel.jsx';
 import { NewScopeButton } from '@/components/new-scope.jsx';
+import { StartHere } from '@/components/start-here.jsx';
+import { ScoreRing } from '@/components/score.jsx';
+import { completeness } from '@/lib/completeness.js';
 import { useWorkspace } from '@/lib/workspace.jsx';
 
 const KIND = { tenant: 'Corporation', brand: 'Brand', sku: 'Product', qualifier: 'Batch / serial' };
@@ -29,6 +32,17 @@ export function StudioPage({ page, arg, go }) {
   const node = sid ? ws.scopeById[sid] : null;
   const view = sid ? ws.views[sid] : null;
   const edit = node ? ws.canEdit(node.kind) : false;
+
+  // A product without any link opens the guided setup instead of an empty graph. The choice is then
+  // remembered per product, so adding the first link does not close the guide mid-way.
+  const [guideState, setGuideState] = useState({ sid: null, open: false });
+  const score = node?.kind === 'sku' && view ? completeness(view) : null;
+  const autoGuide = !!score?.empty;
+  const showGuide = guideState.sid === sid ? guideState.open : autoGuide;
+  useEffect(() => {
+    if (guideState.sid !== sid && autoGuide) setGuideState({ sid, open: true });
+  }, [sid, autoGuide, guideState.sid]);
+  const setGuide = (open) => setGuideState({ sid, open });
 
   // The graph needs room: fold the sidebar to icons while this page is open, then restore it.
   const { open, setOpen } = useSidebar();
@@ -61,6 +75,12 @@ export function StudioPage({ page, arg, go }) {
       </aside>
 
       <section className="relative min-w-0 flex-1 bg-background">
+        {showGuide ? (
+          <div className="h-full overflow-auto">
+            <StartHere key={sid} tid={ws.tid} view={view} node={node} canEdit={edit} reload={ws.refresh} meta={ws.meta}
+              onOpenGraph={() => setGuide(false)} onTest={() => { setGuide(false); setTab('test'); }} />
+          </div>
+        ) : (<>
         <GraphView graph={view.graph} highlight={highlight} selectedLink={selectedLink} scopeId={sid}
           onSelectLink={(id) => { setSelectedLink(id); setTab('rules'); }} />
 
@@ -78,6 +98,18 @@ export function StudioPage({ page, arg, go }) {
               <h2 className="text-base font-semibold tracking-tight">{node.name}</h2>
               <Pill tone="info">{KIND[node.kind]}</Pill>
             </div>
+            {score && (
+              <div className="mt-2 flex items-center gap-3 rounded-lg bg-muted/60 p-2">
+                <ScoreRing score={score.score} size={40} stroke={5} />
+                <div className="min-w-0 text-xs">
+                  <div className="font-medium">Completeness</div>
+                  <div className="text-muted-foreground">{score.next ? `Next: ${score.next.label}` : 'Checklist complete'}</div>
+                </div>
+                <Button size="sm" variant="outline" className="ml-auto h-7 px-2 text-xs" onClick={() => setGuide(true)}>
+                  <Sparkles className="size-3.5" /> Guide
+                </Button>
+              </div>
+            )}
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
               <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm border-[1.5px] border-foreground/70 bg-card" /> Set here</span>
               <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm border-[1.5px] border-dashed border-muted-foreground bg-muted" /> Inherited</span>
@@ -94,9 +126,10 @@ export function StudioPage({ page, arg, go }) {
             <X className="size-4" /> Clear highlight
           </Button>
         )}
+        </>)}
       </section>
 
-      <aside className="hidden w-[24rem] shrink-0 flex-col border-l bg-card/50 md:flex">
+      {!showGuide && <aside className="hidden w-[24rem] shrink-0 flex-col border-l bg-card/50 md:flex">
         <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-0">
           <TabsList className="m-3 grid grid-cols-3">
             <TabsTrigger value="test">Test a scan</TabsTrigger>
@@ -111,7 +144,7 @@ export function StudioPage({ page, arg, go }) {
             <TabsContent value="publish"><PublishPanel tid={ws.tid} view={view} node={node} canEdit={edit} /></TabsContent>
           </div>
         </Tabs>
-      </aside>
+      </aside>}
     </div>
   );
 }
