@@ -11,6 +11,7 @@ import { OverviewPage } from '@/pages/overview.jsx';
 import { StudioPage } from '@/pages/studio.jsx';
 import { ProductsPage } from '@/pages/products.jsx';
 import { PublishingPage } from '@/pages/publishing.jsx';
+import { LiveMapPage, LiveMapScreen } from '@/pages/livemap.jsx';
 import { ChecksPage } from '@/pages/checks.jsx';
 import { WorkspaceProvider, useWorkspace } from '@/lib/workspace.jsx';
 import { useRoute } from '@/lib/router.js';
@@ -44,6 +45,8 @@ function Shell() {
   useGoShortcuts(go);
   const item = byId(route.page);
 
+  if (route.page === 'livemap' && route.arg === 'screen') return <LiveMapScreen go={go} />;
+
   let body;
   if (!item) body = <OverviewPage go={go} />;
   else if (!item.live) body = <ComingSoon item={item} go={go} />;
@@ -51,6 +54,7 @@ function Shell() {
   else if (route.page === 'studio' || route.page === 'simulator') body = <StudioPage key={route.page} page={route.page} arg={route.arg} go={go} />;
   else if (route.page === 'products') body = <ProductsPage go={go} />;
   else if (route.page === 'publishing') body = <PublishingPage go={go} />;
+  else if (route.page === 'livemap') body = <LiveMapPage go={go} />;
   else if (route.page === 'checks') body = <ChecksPage go={go} />;
 
   return (

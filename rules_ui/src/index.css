@@ -173,3 +173,11 @@
 /* Subtle entry animation for page content */
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 .rise { animation: rise .35s cubic-bezier(.2,.7,.2,1) both; }
+
+/* Live scan map */
+@keyframes scan-pop { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.85); } 10%, 88% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -6px) scale(.97); } }
+@keyframes scan-ring { 0% { width: 8px; height: 8px; opacity: .8; } 100% { width: 70px; height: 70px; opacity: 0; } }
+.scan-pop { animation: scan-pop 4.8s cubic-bezier(.2,.7,.2,1) both; }
+.scan-ring { border-radius: 9999px; border: 2px solid var(--primary); animation: scan-ring 1.6s ease-out both; }
+.map-bg { background: radial-gradient(ellipse at 50% 40%, #fff 0%, #f3f5fc 70%, #e9edfa 100%); }
+@media (prefers-reduced-motion: reduce) { .scan-pop, .scan-ring { animation-duration: .01s; } }

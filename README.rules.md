@@ -99,13 +99,15 @@ The UI is a dashboard shell built with React 19, Tailwind v4 and shadcn/ui (new-
 
 | Group | Pages |
 |---|---|
-| Workspace | Overview, Rule graph, Scan simulator, Publishing (live) |
+| Workspace | Overview, Rule graph, Scan simulator, Live scan map, Publishing (live) |
 | Catalogue | Brands & products, Checks (live) |
 | Rule library | Default link types, Languages & markets, Final fallbacks (placeholder) |
 | Governance | Members & roles, Approvals, Audit log & rollback (placeholder) |
 | Admin | Bulk import, Standards checks, Authentication & SSO (placeholder) |
 
 Placeholder pages are marked "Soon" in the sidebar and list what is planned; they match the `TODO (coming)` items above. The Rule graph lays out top to bottom and zooms to the winning path after a test scan; opening it folds the sidebar to icons to give the graph room.
+
+Live scan map: a demo with simulated scans (no real data) of ten Pernod Ricard brands on a dotted world map. Bottles are SVG illustrations, flags come from `country-flag-icons`. `#/livemap` runs inside the dashboard; `#/livemap/screen` is a chromeless full-screen view for digital signage (Esc returns). Data lives in `src/lib/live-demo.js`.
 
 Icons: the DuoIcons set (`@duo-icons/react`, requires React 19). It has no arrows, chevrons or search glyphs, so those few utility icons come from `lucide-react`. The shadcn components in `src/components/ui` were copied from the shadcn registry sources.
 
