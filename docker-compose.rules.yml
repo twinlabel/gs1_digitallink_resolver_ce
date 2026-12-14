@@ -11,6 +11,7 @@ services:
       - DATA_ENTRY_URL=http://data-entry-service:3000/api
       - RULES_DB_PATH=/data/rules.db
       - SEED_DEMO=1            # demo tenants/brands/SKUs on first start; set to 0 for real use
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-http://localhost:8090} # address of the pages made from templates
       - STRICT_SINGLE_ANSWER=1 # 1 = unlisted-language 300s (warnings) also block publishing; 0 = warn only
     depends_on:
       - data-entry-service

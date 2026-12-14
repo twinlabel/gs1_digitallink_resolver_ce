@@ -14,6 +14,7 @@ sys.path.insert(0, SRC)
 
 from graph import LANGUAGES, MARKETS  # noqa: E402
 import engine  # noqa: E402
+import link_types  # noqa: E402
 from seed import seed  # noqa: E402
 from store import Store  # noqa: E402
 
@@ -26,7 +27,7 @@ with tempfile.TemporaryDirectory() as tmp:
              'admin@othercorp.example', 'admin@retail.example']
     snapshot = {
         'meta': {'narrowingOrder': engine.NARROWING_ORDER, 'languages': LANGUAGES, 'markets': MARKETS,
-                 'aiOrder': engine.AI_ORDER},
+                 'aiOrder': engine.AI_ORDER, 'linkTypes': link_types.catalogue()},
         'memberships': {u: store.memberships(u) for u in users},
         'scopes': {t: store.scopes(t) for t in ('nordic', 'other', 'retail')},
     }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Play } from 'lucide-react';
+import { ChevronDown, ExternalLink, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -7,6 +7,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Kbd } from '@/components/ui/kbd';
 import { cn } from '@/lib/utils';
 import { api } from '@/api.js';
+import { LinkTypeSelect } from '@/components/link-type-select.jsx';
+import { PhonePreview } from '@/components/phone-preview.jsx';
 
 const PRESETS = [
   { label: 'Swedish phone in Sweden', languages: 'sv-SE,sv', market: 'SE' },
@@ -17,10 +19,11 @@ const PRESETS = [
 
 // "Test a scan": the answer uses the same matching logic as the resolver (the conformance test
 // compares both) and the winning path lights up in the graph.
-export function SimulatorPanel({ tid, sid, onResult }) {
+export function SimulatorPanel({ tid, sid, onResult, meta }) {
   const [form, setForm] = useState({ linktype: '', languages: 'sv-SE,sv', market: 'SE' });
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(true); // the last step (what the visitor sees) can be folded away
   const [error, setError] = useState('');
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -66,7 +69,8 @@ export function SimulatorPanel({ tid, sid, onResult }) {
       <div className="space-y-3">
         <div className="space-y-1.5">
           <Label htmlFor="sim-lt" className="text-xs text-muted-foreground">Link type asked for (empty = none)</Label>
-          <Input id="sim-lt" value={form.linktype} onChange={set('linktype')} placeholder="gs1:pip" />
+          <LinkTypeSelect id="sim-lt" value={form.linktype} meta={meta} noneLabel="None (a plain scan)"
+            onChange={(v) => setForm((f) => ({ ...f, linktype: v }))} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="sim-lang" className="text-xs text-muted-foreground">Language of the phone, in order of preference</Label>
@@ -88,18 +92,36 @@ export function SimulatorPanel({ tid, sid, onResult }) {
       {result && (
         <div className={cn('space-y-4 transition-opacity', busy && 'opacity-60')}>
           <ol className="relative space-y-4 border-l pl-5">
-            {result.steps.map((s, i) => (
-              <li key={i} className="rise relative" style={{ animationDelay: `${i * 70}ms` }}>
-                <span className="absolute -left-[31px] flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground ring-4 ring-background">{i + 1}</span>
-                <div className="text-sm font-medium">{s.title}</div>
-                <div className="text-sm text-muted-foreground">{s.text}</div>
-              </li>
-            ))}
+            {result.steps.map((s, i) => {
+              const last = i === result.steps.length - 1;
+              return (
+                <li key={i} className="rise relative" style={{ animationDelay: `${i * 70}ms` }}>
+                  <span className="absolute -left-[31px] flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground ring-4 ring-background">{i + 1}</span>
+                  {last ? (
+                    <button className="flex w-full items-center justify-between gap-2 text-left" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+                      <span className="text-sm font-medium">{s.title}</span>
+                      <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-180')} />
+                    </button>
+                  ) : <div className="text-sm font-medium">{s.title}</div>}
+                  <div className="text-sm text-muted-foreground">{s.text}</div>
+                  {last && open && (
+                    <div className="mt-3 space-y-3 rounded-xl border border-ring/30 bg-accent p-3.5 text-accent-foreground">
+                      <div>
+                        <div className="text-xs font-medium uppercase tracking-wider opacity-70">Result · HTTP {result.status}</div>
+                        <div className="mt-0.5 break-all text-sm font-medium">{result.location || result.kind}</div>
+                        {result.location && (
+                          <a href={result.location} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs underline">
+                            Open in a new tab <ExternalLink className="size-3" />
+                          </a>
+                        )}
+                      </div>
+                      {result.location && <PhonePreview url={result.location} width={220} />}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ol>
-          <div className="rise rounded-xl border border-ring/30 bg-accent p-3.5 text-accent-foreground" style={{ animationDelay: '300ms' }}>
-            <div className="text-xs font-medium uppercase tracking-wider opacity-70">Result · HTTP {result.status}</div>
-            <div className="mt-0.5 break-all text-sm font-medium">{result.location || result.kind}</div>
-          </div>
         </div>
       )}
     </div>

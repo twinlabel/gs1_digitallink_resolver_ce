@@ -23,6 +23,10 @@ CREATE TABLE IF NOT EXISTS links (
   id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, scope_id TEXT NOT NULL, linktype TEXT NOT NULL,
   href TEXT NOT NULL, title TEXT NOT NULL, type TEXT NOT NULL DEFAULT 'text/html',
   language TEXT, market TEXT);
+CREATE TABLE IF NOT EXISTS pages (
+  scope_id TEXT NOT NULL, tenant_id TEXT NOT NULL, linktype TEXT NOT NULL, language TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL, link_id TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (scope_id, linktype, language));
 CREATE TABLE IF NOT EXISTS publications (
   scope_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, anchor TEXT NOT NULL, content_hash TEXT NOT NULL,
   snapshot TEXT NOT NULL, published_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
@@ -91,6 +95,10 @@ class Store:
                                  (scope_id, tenant_id))
         return row
 
+    def scope_any(self, scope_id) -> dict | None:
+        """Lookup without a tenant, only for public pages and images: they are addressed by the random scope id."""
+        return self._one('SELECT id, tenant_id FROM scopes WHERE id = ?', (scope_id,))
+
     def scopes(self, tenant_id) -> list[dict]:
         rows = self._all('SELECT * FROM scopes WHERE tenant_id = ? ORDER BY kind, name', (tenant_id,))
         links = self._all('SELECT * FROM links WHERE tenant_id = ? ORDER BY linktype, id', (tenant_id,))
@@ -116,6 +124,7 @@ class Store:
         self._run('DELETE FROM links WHERE scope_id = ? AND tenant_id = ?', (scope_id, tenant_id))
         self._run('DELETE FROM publications WHERE scope_id = ? AND tenant_id = ?', (scope_id, tenant_id))
         self._run('DELETE FROM images WHERE scope_id = ? AND tenant_id = ?', (scope_id, tenant_id))
+        self._run('DELETE FROM pages WHERE scope_id = ? AND tenant_id = ?', (scope_id, tenant_id))
         self._run('DELETE FROM scopes WHERE id = ? AND tenant_id = ?', (scope_id, tenant_id))
 
     # links ---------------------------------------------------------------------------------
@@ -146,6 +155,30 @@ class Store:
 
     def get_image(self, tenant_id, scope_id) -> dict | None:
         return self._one('SELECT mime, data FROM images WHERE scope_id = ? AND tenant_id = ?', (scope_id, tenant_id))
+
+    # pages made from templates ----------------------------------------------------------------
+    def save_page(self, tenant_id, scope_id, linktype, language, content: dict, link_id: str | None):
+        self._run('INSERT OR REPLACE INTO pages (scope_id, tenant_id, linktype, language, content, link_id) '
+                  'VALUES (?,?,?,?,?,?)', (scope_id, tenant_id, linktype, language or '', json.dumps(content), link_id))
+
+    def _page(self, row):
+        if row:
+            row['content'] = json.loads(row['content'])
+        return row
+
+    def get_page(self, scope_id, linktype, language, tenant_id=None) -> dict | None:
+        sql, args = 'SELECT * FROM pages WHERE scope_id = ? AND linktype = ? AND language = ?', [scope_id, linktype, language or '']
+        if tenant_id:
+            sql, args = sql + ' AND tenant_id = ?', args + [tenant_id]
+        return self._page(self._one(sql, args))
+
+    def pages(self, tenant_id, scope_id) -> list[dict]:
+        return [self._page(r) for r in self._all(
+            'SELECT * FROM pages WHERE scope_id = ? AND tenant_id = ? ORDER BY linktype, language', (scope_id, tenant_id))]
+
+    def delete_page(self, tenant_id, scope_id, linktype, language):
+        self._run('DELETE FROM pages WHERE scope_id = ? AND tenant_id = ? AND linktype = ? AND language = ?',
+                  (scope_id, tenant_id, linktype, language or ''))
 
     # publications ----------------------------------------------------------------------------
     def save_publication(self, tenant_id, scope_id, anchor, content_hash, snapshot):

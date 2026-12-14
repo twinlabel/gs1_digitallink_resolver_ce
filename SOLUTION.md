@@ -68,6 +68,9 @@ Dashboard with a collapsible sidebar, ⌘K palette, light/dark theme and `G`-the
 - **Start here:** a product with no links opens a guided setup: explainer on link types and languages, required product page (`gs1:pip`), languages and fallback, then optional recipe, sustainability, certificate, packaging and safety links. Reopen it with the Guide button.
 - **Completeness score per GTIN:** product page 40%, 2+ languages 10%, and 10% each for recipes, sustainability, certificates, packaging, safety/allergens. Inherited links count. Brands show the average. Weights live in `rules_ui/src/lib/completeness.js`.
 - **Live scan map:** dotted world map, simulated scans of ten Pernod Ricard brands with an illustrated bottle and a country flag, clearly labelled demo. Data in `rules_ui/src/lib/live-demo.js`.
+- **GS1 link types as a picker:** a fixed list (`rules_service/src/link_types.py`), enforced by the API and shown as a dropdown. A default type with no link on a product must get one first (add a link or create a page).
+- **Page templates:** hosted mobile pages for pip, recipe, certification, sustainability, packaging, ingredients, nutrition, allergen, safety and promotion, saved together with their link. Public at `PUBLIC_BASE_URL/p/<scope>/<type>[/<lang>]`.
+- **Phone preview:** in the link form, page builder and the collapsible last step of the Scan simulator; sites that forbid framing show an "Open in a new tab" fallback.
 
 ## Hosted preview
 

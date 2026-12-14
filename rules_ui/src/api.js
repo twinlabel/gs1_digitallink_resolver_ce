@@ -55,6 +55,15 @@ export const api = {
     call('PUT', `${t(tid)}/scopes/${sid}/links${id ? `?id=${id}` : ''}`, link).then((r) => r.data),
   deleteLink: (tid, sid, lid) => call('DELETE', `${t(tid)}/scopes/${sid}/links/${lid}`),
   simulate: (tid, sid, req) => call('POST', `${t(tid)}/scopes/${sid}/simulate`, req).then((r) => r.data),
+  pageTemplates: () => call('GET', '/page-templates').then((r) => r.data),
+  pages: (tid, sid) => call('GET', `${t(tid)}/scopes/${sid}/pages`).then((r) => r.data),
+  renderPage: (tid, sid, linktype, body) =>
+    call('POST', `${t(tid)}/scopes/${sid}/pages/${linktype.replace('gs1:', '')}/render`, body).then((r) => r.data),
+  putPage: (tid, sid, linktype, body) =>
+    call('PUT', `${t(tid)}/scopes/${sid}/pages/${linktype.replace('gs1:', '')}`, body).then((r) => r.data),
+  deletePage: (tid, sid, linktype, language) =>
+    call('DELETE', `${t(tid)}/scopes/${sid}/pages/${linktype.replace('gs1:', '')}${language ? `?language=${language}` : ''}`),
+  previewCheck: (url) => call('GET', `/preview-check?url=${encodeURIComponent(url)}`).then((r) => r.data),
   status: (tid, sid) => call('GET', `${t(tid)}/scopes/${sid}/status`).then((r) => r.data),
   publish: (tid, sid, force) => call('POST', `${t(tid)}/scopes/${sid}/publish`, { force }),
 };

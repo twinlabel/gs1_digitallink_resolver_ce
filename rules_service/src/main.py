@@ -12,14 +12,19 @@ from flask import Flask, Response, jsonify, request
 
 import engine
 import importer
+import link_types
+import preview
 import publisher
 import service
+import templates
 from graph import LANGUAGES, MARKETS
 from store import Store
 
 PREFIX = '/rules-api'
 # Treat Resolver CE v3 limitations (warnings) as blocking too, e.g. unlisted languages getting a choice list.
 STRICT = os.environ.get('STRICT_SINGLE_ANSWER', '1') == '1'
+# Pages made from templates are served by this service; links to them start with this public address.
+PUBLIC_BASE_URL = os.environ.get('PUBLIC_BASE_URL', 'http://localhost:8090').rstrip('/')
 
 
 def create_app(store: Store | None = None, client: publisher.DataEntryClient | None = None) -> Flask:
@@ -85,7 +90,7 @@ def create_app(store: Store | None = None, client: publisher.DataEntryClient | N
     @app.get(PREFIX + '/meta')
     def meta():
         return jsonify({'narrowingOrder': engine.NARROWING_ORDER, 'languages': LANGUAGES, 'markets': MARKETS,
-                        'aiOrder': engine.AI_ORDER})
+                        'aiOrder': engine.AI_ORDER, 'linkTypes': link_types.catalogue()})
 
     @app.get(PREFIX + '/me')
     def me():
@@ -261,7 +266,115 @@ def create_app(store: Store | None = None, client: publisher.DataEntryClient | N
         ok = all(r['result'] in ('published', 'unchanged') for r in results)
         return jsonify({'published': ok, 'results': results}), 200 if ok else 409
 
-    # TODO (coming): bulk import (CSV) endpoint and scale testing.
+    # pages from templates ----------------------------------------------------------------------
+    def page_url(sid, linktype, language):
+        short = linktype.split(':', 1)[1]
+        return f"{PUBLIC_BASE_URL}/p/{sid}/{short}" + (f'/{language}' if language else '')
+
+    def page_language(raw):
+        language = (raw or '').strip() or None
+        if language and (language == 'und' or not service.LANG_RE.match(language)):
+            raise service.ValidationError("language must be a BCP 47 tag such as 'sv' (leave empty for any language)")
+        return language
+
+    def page_context(by_id, sid, language):
+        brand = by_id.get(service.brand_of(by_id, sid) or '')
+        is_sku = by_id[sid]['kind'] == 'sku'
+        return {'product': '' if by_id[sid]['kind'] == 'brand' else by_id[sid]['name'],
+                'brand': (brand or {}).get('name', ''), 'language': language or '',
+                'image_url': f'{PUBLIC_BASE_URL}/p/{sid}/_image' if is_sku else None}
+
+    def template_or_404(linktype):
+        linktype = 'gs1:' + linktype.removeprefix('gs1:')
+        if linktype not in templates.TEMPLATES:
+            raise Denied(404, 'no template for this link type')
+        return linktype
+
+    @app.get(PREFIX + '/page-templates')
+    def page_templates():
+        current_user()
+        return jsonify(templates.public_templates())
+
+    @app.get(PREFIX + '/tenants/<tid>/scopes/<sid>/pages')
+    def list_pages(tid, sid):
+        load(tid, sid)
+        return jsonify([{**p, 'url': page_url(sid, p['linktype'], p['language'])} for p in store.pages(tid, sid)])
+
+    @app.post(PREFIX + '/tenants/<tid>/scopes/<sid>/pages/<linktype>/render')
+    def render_page(tid, sid, linktype):
+        by_id = load(tid, sid)
+        linktype = template_or_404(linktype)
+        body = request.get_json(force=True)
+        language = page_language(body.get('language'))
+        try:
+            doc = templates.render(linktype, body.get('content') or {}, page_context(by_id, sid, language))
+        except templates.ContentError as e:
+            raise service.ValidationError(str(e))
+        return jsonify({'html': doc})
+
+    @app.put(PREFIX + '/tenants/<tid>/scopes/<sid>/pages/<linktype>')
+    def put_page(tid, sid, linktype):
+        by_id = load(tid, sid, write=True)
+        linktype = template_or_404(linktype)
+        body = request.get_json(force=True)
+        language = page_language(body.get('language'))
+        try:
+            content = templates.validate_content(linktype, body.get('content') or {})
+        except templates.ContentError as e:
+            raise service.ValidationError(str(e))
+        label = templates.TEMPLATES[linktype]['label']
+        link = service.validate_link({'linktype': linktype, 'href': page_url(sid, linktype, language),
+                                      'title': f"{label} – {by_id[sid]['name']}", 'language': language})
+        lid = store.upsert_link(tid, sid, link)['id']
+        store.save_page(tid, sid, linktype, language, content, lid)
+        return jsonify({'link_id': lid, 'url': link['href']})
+
+    @app.delete(PREFIX + '/tenants/<tid>/scopes/<sid>/pages/<linktype>')
+    def delete_page(tid, sid, linktype):
+        load(tid, sid, write=True)
+        linktype = template_or_404(linktype)
+        language = page_language(request.args.get('language'))
+        page = store.get_page(sid, linktype, language, tid)
+        if not page:
+            return fail(404, 'not found')
+        if page['link_id']:
+            store.delete_link(tid, sid, page['link_id'])
+        store.delete_page(tid, sid, linktype, language)
+        return '', 204
+
+    @app.get('/p/<sid>/_image')
+    def public_page_image(sid):
+        scope = store.scope_any(sid)
+        img = scope and store.get_image(scope['tenant_id'], sid)
+        if not img:
+            return Response('no image', status=404, mimetype='text/plain')
+        return Response(img['data'], mimetype=img['mime'], headers={'Cache-Control': 'public, max-age=300',
+                                                                     'X-Content-Type-Options': 'nosniff'})
+
+    @app.get('/p/<sid>/<linktype>')
+    @app.get('/p/<sid>/<linktype>/<language>')
+    def public_page(sid, linktype, language=None):
+        # Public and unauthenticated: this is what a scanner's phone opens. Framing is allowed on purpose (preview).
+        lt = 'gs1:' + linktype
+        page = store.get_page(sid, lt, language) if lt in templates.TEMPLATES else None
+        if not page:
+            return Response('Page not found', status=404, mimetype='text/plain')
+        by_id = service.index(store.scopes(page['tenant_id']))
+        doc = templates.render(lt, page['content'], page_context(by_id, sid, language))
+        return Response(doc, mimetype='text/html', headers={
+            'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; "
+                                       "base-uri 'none'; form-action 'none'",
+            'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-cache'})
+
+    @app.get(PREFIX + '/preview-check')
+    def preview_check():
+        current_user()
+        url = request.args.get('url', '')
+        if not url.startswith(('http://', 'https://')):
+            raise service.ValidationError('url must be http(s)')
+        return jsonify(preview.check(url, PUBLIC_BASE_URL + '/p/'))
+
+    # TODO (coming): scale testing and background import jobs.
     return app
 
 

@@ -123,6 +123,12 @@ Bulk import (`#/import`, `G I`): upload a products CSV and optionally a ZIP of i
 - Images are stored in the rules-service (`images` table) and served by `GET .../scopes/<sid>/image`; PNG, JPEG and WebP only, 2 MB each. Limits: 2000 rows, 60 MB unpacked ZIP, 70 MB request (also set in `rules_ui/nginx.conf`).
 - Demo: tenant "Retail Test Group" (user `admin@retail.example`, "Rita Retail" in the UI) is seeded empty for trying the import.
 
+GS1 link types are a fixed list, not free text (`rules_service/src/link_types.py`, served as `linkTypes` by `/rules-api/meta`; the API rejects other values). The UI uses a dropdown everywhere (rules, link form, simulator). On a product or qualifier, choosing a default type that has no link yet is held back with a prompt to add a link or create a page; it is saved once that link exists. The link names are taken from the GS1 Web Vocabulary as given by the product owner and should be checked against ref.gs1.org.
+
+Page templates: for information the brand's own site lacks, a brand manager can create a hosted mobile page from a template (pip, recipeInfo, certificationInfo, sustainabilityInfo, packagingInfo, ingredientsInfo, nutritionalInfo, allergenInfo, safetyInfo, promotion). Code: `src/templates.py` (fields, validation, script-free HTML-escaped renderer), UI `components/page-builder.jsx`. Saving upserts the page and a matching link in one step (same key: scope, link type, language). Pages are public at `PUBLIC_BASE_URL/p/<scope id>/<type>[/<lang>]`, served by the rules-service (nginx proxies `/p/`). Set `PUBLIC_BASE_URL` (default `http://localhost:8090`) to the real public address in a deployment.
+
+Phone preview: `components/phone-preview.jsx` shows a URL or template in a phone frame, in the link form (eye button), the page builder and the last step of the Scan simulator (collapsible). Many sites forbid framing; `GET /rules-api/preview-check?url=` reads `X-Frame-Options`/CSP `frame-ancestors` (with an SSRF guard) and the UI then shows "Open in a new tab" instead of a blank frame. Our own pages are always framable. In the static GitHub Pages preview there is no backend, so page creation and the check are unavailable.
+
 Icons: the DuoIcons set (`@duo-icons/react`, requires React 19). It has no arrows, chevrons or search glyphs, so those few utility icons come from `lucide-react`. The shadcn components in `src/components/ui` were copied from the shadcn registry sources.
 
 ## TODO (coming)
