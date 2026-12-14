@@ -21,6 +21,12 @@ services:
     networks:
       - resolver-internal-network
 
+  frontend-proxy-service:  # same proxy, plus the per-brand-domain check (see rules_service/proxy/nginx.conf)
+    volumes:
+      - ./rules_service/proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - rules-service
+
   rules-ui:
     build: './rules_ui'
     container_name: rules-ui

@@ -5,6 +5,7 @@ header and the service trusts it. Roles/tenant isolation are enforced as if that
 """
 from __future__ import annotations
 
+import re
 import json
 import os
 
@@ -153,6 +154,9 @@ def create_app(store: Store | None = None, client: publisher.DataEntryClient | N
         if 'settings' in body:
             kind = by_id[sid]['kind']
             settings = service.validate_settings(kind, body['settings'])
+            owner = store.domain_owner(settings['domain']) if settings.get('domain') else None
+            if owner and owner['id'] != sid:
+                raise service.ValidationError('that resolver domain already belongs to another brand')
             if kind == 'sku':  # keep what the form does not edit, e.g. the stored image name
                 settings = {**{k: v for k, v in by_id[sid]['settings'].items() if k not in body['settings']}, **settings}
         store.update_scope(tid, sid, name=body.get('name'), rules=rules, settings=settings)
@@ -239,6 +243,18 @@ def create_app(store: Store | None = None, client: publisher.DataEntryClient | N
                 st = {'state': 'unknown', 'anchor': '/01/' + sku['key'], 'changes': [], 'error': str(e)}
             out.append({'sku_id': sku['id'], 'name': sku['name'], **st})
         return jsonify(out)
+
+    @app.get(PREFIX + '/internal/domain-gate')
+    def domain_gate():
+        """Called by the proxy (nginx auth_request) before a resolve request. 204 = pass on to the resolver,
+        403 = this brand's domain was asked for a GTIN of another brand. Unknown hosts pass (upstream behaviour)."""
+        host = (request.headers.get('X-Original-Host') or '').split(':')[0].lower()
+        m = re.match(r'^/01/(\d{8,14})(?:/|\?|$)', request.headers.get('X-Original-URI') or '')
+        owner = store.domain_owner(host) if host and m else None
+        if not owner:
+            return '', 204
+        gtin = m.group(1).zfill(14)
+        return ('', 204) if store.brand_of_gtin(gtin) == owner['id'] else ('', 403)
 
     @app.post(PREFIX + '/tenants/<tid>/scopes/<sid>/publish')
     def publish(tid, sid):

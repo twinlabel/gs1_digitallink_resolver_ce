@@ -194,3 +194,22 @@ class Store:
     def gtin_taken(self, gtin: str) -> bool:
         """GTINs are unique across ALL tenants: the resolver has a single shared namespace."""
         return self._one("SELECT 1 AS x FROM scopes WHERE kind = 'sku' AND key = ?", (gtin,)) is not None
+
+    def domain_owner(self, domain: str) -> dict | None:
+        """The brand (any tenant) that uses this resolver domain; domains are unique across tenants."""
+        for r in self._all("SELECT id, tenant_id, settings FROM scopes WHERE kind = 'brand'"):
+            if (json.loads(r['settings']).get('domain') or '').lower() == domain.lower():
+                return {'id': r['id'], 'tenant_id': r['tenant_id']}
+        return None
+
+    def brand_of_gtin(self, gtin: str) -> str | None:
+        """Brand id owning this GTIN (walks up from the product), or None if the GTIN is unknown."""
+        row = self._one("SELECT id, parent_id, tenant_id FROM scopes WHERE kind = 'sku' AND key = ?", (gtin,))
+        while row:
+            parent = self._one('SELECT id, kind, parent_id, tenant_id FROM scopes WHERE id = ?', (row['parent_id'],))
+            if not parent:
+                return None
+            if parent['kind'] == 'brand':
+                return parent['id']
+            row = parent
+        return None
