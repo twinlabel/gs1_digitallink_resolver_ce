@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Rocket } from '@duo-icons/react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -8,6 +7,7 @@ import { PageHeader, StatePill } from '@/components/ui-bits.jsx';
 import { useWorkspace } from '@/lib/workspace.jsx';
 import { computeStats, STATE_META } from '@/lib/stats.js';
 import { publishScope } from '@/lib/publish.js';
+import { BatchPublish } from '@/components/batch-publish.jsx';
 
 const SEGMENTS = [
   ['in-sync', 'bg-success'], ['pending', 'bg-warning'], ['drifted', 'bg-destructive'], ['unpublished', 'bg-muted-foreground/40'],
@@ -33,7 +33,7 @@ export function PublishingPage({ go }) {
       <PageHeader
         title="Publishing"
         description="Rules compile into ordinary resolver link records. Publishing is repeatable: unchanged products are skipped, and links edited in the resolver are flagged as drift."
-        actions={canPublish && <Button onClick={() => run(ws.tree.id, false)} disabled={busy !== null}><Rocket /> {busy === ws.tree.id ? 'Publishing…' : 'Publish everything'}</Button>}
+        actions={canPublish && <BatchPublish skuIds={ws.status.filter((s) => s.state !== 'in-sync').map((s) => s.sku_id)} label="Publish all not live" disabled={busy !== null} />}
       />
 
       <Card>

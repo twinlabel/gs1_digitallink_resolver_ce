@@ -129,6 +129,10 @@ Page templates: for information the brand's own site lacks, a brand manager can 
 
 Phone preview: `components/phone-preview.jsx` shows a URL or template in a phone frame, in the link form (eye button), the page builder and the last step of the Scan simulator (collapsible). Many sites forbid framing; `GET /rules-api/preview-check?url=` reads `X-Frame-Options`/CSP `frame-ancestors` (with an SSRF guard) and the UI then shows "Open in a new tab" instead of a blank frame. Our own pages are always framable. In the static GitHub Pages preview there is no backend, so page creation and the check are unavailable.
 
+Domain-aware resolving: a brand's resolver domain is unique across tenants. In the overlay, `docker-compose.rules.yml` mounts `rules_service/proxy/nginx.conf` over the frontend proxy's config (upstream's file is untouched). It adds an nginx `auth_request` to every resolve request, which calls `GET /rules-api/internal/domain-gate` with the host and URI. If the host is a brand domain and the `/01/<gtin>` belongs to another brand, the answer is 404; other hosts and paths pass unchanged. If the rules-service is down, resolving continues unchecked (the resolver never depends on the layer). Qualifier paths are checked on the GTIN. Try it with `curl -H "Host: id.brand.com" localhost:8080/01/<gtin>`; the domain must reach the proxy with that Host header in a real deployment.
+
+Publish all: `components/batch-publish.jsx` publishes products one at a time with a progress bar (Publishing page: everything not live; Bulk import result: that batch, via the `sku_id` on each report row). Each product is all-or-nothing; products failing checks are counted as blocked and the rest still go live.
+
 Icons: the DuoIcons set (`@duo-icons/react`, requires React 19). It has no arrows, chevrons or search glyphs, so those few utility icons come from `lucide-react`. The shadcn components in `src/components/ui` were copied from the shadcn registry sources.
 
 ## TODO (coming)

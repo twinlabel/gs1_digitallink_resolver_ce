@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PageHeader, Pill } from '@/components/ui-bits.jsx';
 import { api, forgetProductImages } from '@/api.js';
+import { BatchPublish } from '@/components/batch-publish.jsx';
 import { useWorkspace } from '@/lib/workspace.jsx';
 import { cn } from '@/lib/utils';
 
@@ -42,6 +43,7 @@ const ACTION = { create: ['success', 'New'], update: ['info', 'Update'], error: 
 export function ImportPage({ go }) {
   const ws = useWorkspace();
   const isAdmin = ws.roles.includes('corporate_admin');
+  const canPublishAll = ws.canEdit('brand');
   const [csv, setCsv] = useState(null);
   const [zip, setZip] = useState(null);
   const [createBrands, setCreateBrands] = useState(true);
@@ -92,7 +94,8 @@ export function ImportPage({ go }) {
         <Card className="items-center gap-3 p-10 text-center">
           <CheckCircle2 className="size-10 text-emerald-600" />
           <h2 className="text-lg font-semibold">{done.counts.create} products created, {done.counts.update} updated{done.counts.error ? `, ${done.counts.error} skipped` : ''}</h2>
-          <p className="max-w-md text-sm text-muted-foreground">They are in the catalogue now. Nothing is live on the resolver until you publish them from Publishing.</p>
+          <p className="max-w-md text-sm text-muted-foreground">They are in the catalogue now. Nothing is live on the resolver until you publish them.</p>
+          {canPublishAll && <BatchPublish skuIds={done.rows.filter((r) => r.sku_id).map((r) => r.sku_id)} label="Publish this batch" />}
           <div className="flex gap-2"><Button onClick={() => go('products')}>View products</Button><Button variant="outline" onClick={() => { reset(); setCsv(null); setZip(null); }}>Import more</Button></div>
         </Card>
       ) : (

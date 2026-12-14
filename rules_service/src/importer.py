@@ -89,6 +89,10 @@ def run(store, tenant_id: str, by_id: dict, csv_bytes: bytes, zip_bytes: bytes |
     brands = {s['name'].lower(): s for s in by_id.values() if s['kind'] == 'brand'}
     skus = {s['key']: s for s in by_id.values() if s['kind'] == 'sku'}
     domains = {k.strip().lower(): service.normalise_domain(v) for k, v in (domains or {}).items()}
+    for key, d in domains.items():
+        owner = store.domain_owner(d) if d else None
+        if owner and owner['id'] != (brands.get(key) or {}).get('id'):
+            raise service.ValidationError(f"the domain {d} already belongs to another brand")
     seen, report, brand_rows = set(), [], {}
 
     for n, row in enumerate(rows, start=2):  # row 1 is the header
@@ -167,6 +171,7 @@ def _apply(store, tenant_id, root, rows, report, brands, skus, domains, images, 
             skus[rep['gtin']] = sku
         else:
             store.update_scope(tenant_id, sku['id'], name=row['title'], settings=settings)
+        rep['sku_id'] = sku['id']  # lets the UI publish exactly this batch
         if row.get('pip_url'):
             link = service.validate_link({'linktype': 'gs1:pip', 'href': row['pip_url'], 'title': row['title'],
                                           'language': PIP_LANGUAGE})

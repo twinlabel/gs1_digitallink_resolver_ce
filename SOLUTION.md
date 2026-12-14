@@ -71,6 +71,8 @@ Dashboard with a collapsible sidebar, ⌘K palette, light/dark theme and `G`-the
 - **GS1 link types as a picker:** a fixed list (`rules_service/src/link_types.py`), enforced by the API and shown as a dropdown. A default type with no link on a product must get one first (add a link or create a page).
 - **Page templates:** hosted mobile pages for pip, recipe, certification, sustainability, packaging, ingredients, nutrition, allergen, safety and promotion, saved together with their link. Public at `PUBLIC_BASE_URL/p/<scope>/<type>[/<lang>]`.
 - **Phone preview:** in the link form, page builder and the collapsible last step of the Scan simulator; sites that forbid framing show an "Open in a new tab" fallback.
+- **Per-brand domains:** the proxy asks the rules-service (`auth_request`) whether `id.brand.com` may serve a GTIN; other brands' GTINs return 404. Done by an nginx config in the overlay; upstream files are untouched.
+- **Publish all:** progress bar for everything not live, or for an import batch.
 
 ## Hosted preview
 

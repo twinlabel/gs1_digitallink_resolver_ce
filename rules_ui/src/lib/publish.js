@@ -21,3 +21,25 @@ export function skusUnder(node, out = []) {
   node.children.forEach((c) => skusUnder(c, out));
   return out;
 }
+
+// Publish many products one by one so the caller can show progress. Products with failing checks are
+// skipped and reported; the others still go live (each product is all-or-nothing on its own).
+export async function publishBatch(tid, skuIds, { force = false, onProgress } = {}) {
+  const tally = { published: 0, unchanged: 0, blocked: [], drift: [], failed: [] };
+  for (let i = 0; i < skuIds.length; i += 1) {
+    const id = skuIds[i];
+    try {
+      const r = await api.publish(tid, id, force);
+      const x = (r.data?.results || [])[0] || {};
+      if (x.result === 'published') tally.published += 1;
+      else if (x.result === 'unchanged') tally.unchanged += 1;
+      else if (x.result === 'blocked') tally.blocked.push(id);
+      else if (x.result === 'drift-blocked') tally.drift.push(id);
+      else tally.failed.push(id);
+    } catch {
+      tally.failed.push(id);
+    }
+    onProgress?.({ done: i + 1, total: skuIds.length, tally });
+  }
+  return tally;
+}
