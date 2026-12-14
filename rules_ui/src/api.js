@@ -53,6 +53,7 @@ export const api = {
   importProducts: (tid, form) => upload(`${t(tid)}/import`, form),
   putLink: (tid, sid, link, id) =>
     call('PUT', `${t(tid)}/scopes/${sid}/links${id ? `?id=${id}` : ''}`, link).then((r) => r.data),
+  editLinks: (tid, sid, ops, dryRun) => call('POST', `${t(tid)}/scopes/${sid}/edit`, { ops, dryRun }).then((r) => r.data),
   deleteLink: (tid, sid, lid) => call('DELETE', `${t(tid)}/scopes/${sid}/links/${lid}`),
   simulate: (tid, sid, req) => call('POST', `${t(tid)}/scopes/${sid}/simulate`, req).then((r) => r.data),
   pageTemplates: () => call('GET', '/page-templates').then((r) => r.data),

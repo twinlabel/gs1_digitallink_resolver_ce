@@ -107,3 +107,6 @@ Also open from the brief: editing directly on graph nodes (today edits use the s
 ## Pull requests
 
 #1 rules service and UI, #2 dashboard and live scan map (merged); #3 guided setup, completeness score and Pages preview.
+
+## Editing in the graph
+Nodes can be edited in place (link, language, market, default link type). Changes are validated live by a dry-run of the publish checks (`POST .../scopes/<sid>/edit`) and saved only if valid. See README.rules.md.

@@ -181,3 +181,18 @@
 .scan-ring { border-radius: 9999px; border: 2px solid var(--primary); animation: scan-ring 1.6s ease-out both; }
 .map-bg { background: radial-gradient(ellipse at 50% 40%, #fff 0%, #f3f5fc 70%, #e9edfa 100%); }
 @media (prefers-reduced-motion: reduce) { .scan-pop, .scan-ring { animation-duration: .01s; } }
+
+/* Editing in the graph */
+.edit-btn { margin-top: 6px; font-size: 11px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--foreground); cursor: pointer; }
+.edit-btn:hover { background: var(--accent); }
+.edit-card { display: flex; flex-direction: column; gap: 6px; cursor: default; width: 300px; }
+.edit-card label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted-foreground); flex: 1; }
+.edit-card input { font-size: 12px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); }
+.edit-row { display: flex; gap: 6px; }
+.edit-card button { font-size: 12px; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--foreground); cursor: pointer; }
+.edit-card button:first-of-type:not(:disabled) { background: var(--primary); color: var(--primary-foreground); }
+.edit-card button.danger { color: #c0392b; }
+.edit-card button:disabled { opacity: .5; cursor: not-allowed; }
+.edit-msg { font-size: 11px; color: var(--muted-foreground); }
+.edit-msg.bad { color: #c0392b; }
+.edit-msg.ok { color: #1a7f4b; }
