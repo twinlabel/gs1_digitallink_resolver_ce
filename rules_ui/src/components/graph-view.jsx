@@ -2,10 +2,11 @@ import React, { useEffect, useMemo } from 'react';
 import { ReactFlow, Background, BackgroundVariant, Controls, useReactFlow, ReactFlowProvider } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useTheme } from 'next-themes';
-import { nodeTypes } from '@/nodes.jsx';
+import { nodeTypes, EditContext } from '@/nodes.jsx';
+import { api } from '@/api.js';
 import { layout } from '@/layout.js';
 
-function Inner({ graph, highlight, selectedLink, onSelectLink, scopeId }) {
+function Inner({ graph, highlight, selectedLink, onSelectLink, scopeId, edit }) {
   const { resolvedTheme } = useTheme();
   const { fitView } = useReactFlow();
   const { nodes, edges } = useMemo(() => {
@@ -39,7 +40,14 @@ function Inner({ graph, highlight, selectedLink, onSelectLink, scopeId }) {
     return () => clearTimeout(t);
   }, [highlight, fitView]);
 
+  const ctx = useMemo(() => ({
+    api, canEdit: !!edit?.canEdit, tid: edit?.tid, sid: scopeId, ownRules: edit?.ownRules || {},
+    reload: edit?.reload || (() => {}),
+    links: Object.fromEntries(graph.nodes.filter((n) => n.type === 'link').map((n) => [n.data.ref, n.data])),
+  }), [graph, edit, scopeId]);
+
   return (
+    <EditContext.Provider value={ctx}>
     <ReactFlow
       nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.2 }} minZoom={0.2}
       colorMode={resolvedTheme === 'dark' ? 'dark' : 'light'}
@@ -49,6 +57,7 @@ function Inner({ graph, highlight, selectedLink, onSelectLink, scopeId }) {
       <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="var(--graph-dots)" />
       <Controls showInteractive={false} position="bottom-left" />
     </ReactFlow>
+    </EditContext.Provider>
   );
 }
 

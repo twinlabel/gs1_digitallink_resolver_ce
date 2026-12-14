@@ -44,3 +44,37 @@ class DomainGateTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class GraphEditTests(unittest.TestCase):
+    ADMIN = 'admin@retail.example'
+
+    def setUp(self):
+        self.store = Store(':memory:')
+        seed.seed(self.store)
+        self.http = main.create_app(self.store).test_client()
+        brand = self.store.create_scope('retail', 'brand', 'retail', None, 'A')['id']
+        self.sku = self.store.create_scope('retail', 'sku', brand, '02000001000373', 'A1')['id']
+        self.url = f'/rules-api/tenants/retail/scopes/{self.sku}/edit'
+        self.link = {'linktype': 'gs1:pip', 'href': 'https://a.com/x', 'title': 'X'}
+
+    def post(self, ops, dry=False):
+        return self.http.post(self.url, headers={'X-User': self.ADMIN}, json={'ops': ops, 'dryRun': dry})
+
+    def links(self):
+        return self.store.get_scope('retail', self.sku)['links']
+
+    def test_dry_run_writes_nothing_and_apply_writes(self):
+        self.assertEqual(self.post([{'op': 'put', 'link': self.link}], dry=True).status_code, 200)
+        self.assertEqual(self.links(), [])
+        self.assertEqual(self.post([{'op': 'put', 'link': self.link}]).status_code, 200)
+        lid = self.links()[0]['id']
+        self.post([{'op': 'put', 'id': lid, 'link': {**self.link, 'language': 'sv'}}])
+        self.assertEqual(self.links()[0]['language'], 'sv')
+        self.post([{'op': 'delete', 'id': lid}])
+        self.assertEqual(self.links(), [])
+
+    def test_invalid_change_is_rejected_without_partial_write(self):
+        r = self.post([{'op': 'put', 'link': self.link}, {'op': 'put', 'link': {**self.link, 'market': 'SWE'}}])
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self.links(), [])

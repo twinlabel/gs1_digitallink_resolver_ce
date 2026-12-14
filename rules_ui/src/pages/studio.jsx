@@ -82,6 +82,7 @@ export function StudioPage({ page, arg, go }) {
           </div>
         ) : (<>
         <GraphView graph={view.graph} highlight={highlight} selectedLink={selectedLink} scopeId={sid}
+          edit={{ canEdit: edit, tid: ws.tid, ownRules: view.ownRules, reload: ws.refresh }}
           onSelectLink={(id) => { setSelectedLink(id); setTab('rules'); }} />
 
         <div className="pointer-events-none absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-col gap-2">

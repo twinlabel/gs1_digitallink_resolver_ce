@@ -60,7 +60,7 @@ def build_graph(chain: list[dict], entry: dict, eff: dict, issues: list[dict]) -
         node(lt_id, 'linktype', 'Link type: ' + lt.replace('gs1:', ''), isDefault=is_default,
              inherited=bool(is_default and default_rule and default_rule['inherited']),
              origin=default_rule['origin_name'] if is_default and default_rule and default_rule['inherited'] else None,
-             sub='default (nothing asked)' if is_default else None)
+             linktype=lt, sub='default (nothing asked)' if is_default else None)
         edge('request', lt_id, 'none asked' if is_default else f"asks for {lt.replace('gs1:', '')}")
 
         if is_default:
@@ -81,7 +81,7 @@ def build_graph(chain: list[dict], entry: dict, eff: dict, issues: list[dict]) -
         for lang in langs:
             lang_id = f'lang:{lt}:{lang}'
             lang_docs = [d for d in docs if d['hreflang'][0] == lang]
-            node(lang_id, 'language', lang_label(lang), code=lang,
+            node(lang_id, 'language', lang_label(lang), code=lang, refs=_own_refs(links_by_ref, lang_docs),
                  inherited=all(_inherited(links_by_ref, d) for d in lang_docs),
                  sub='fallback language' if any(len(d['hreflang']) > 1 and d['hreflang'][0] == lang
                                                 for d in lang_docs) else None)
@@ -90,13 +90,14 @@ def build_graph(chain: list[dict], entry: dict, eff: dict, issues: list[dict]) -
             for market in markets:
                 mkt_id = f'mkt:{lt}:{lang}:{market or "any"}'
                 mdocs = [d for d in lang_docs if (d.get('context') or [None])[0] == market]
-                node(mkt_id, 'market', market_label(market), code=market,
+                node(mkt_id, 'market', market_label(market), code=market, refs=_own_refs(links_by_ref, mdocs),
                      inherited=all(_inherited(links_by_ref, d) for d in mdocs))
                 edge(lang_id, mkt_id, 'market is ' + market if market else 'otherwise')
                 for d in mdocs:
                     src = links_by_ref.get(d['_ref']) or {}
                     node(f"link:{d['_ref']}", 'link', d['title'], href=d['href'], title=d['title'],
-                         mediaType=d['type'], inherited=bool(src.get('inherited')),
+                         mediaType=d['type'], ref=d['_ref'], linktype=lt,
+                         language=src.get('language'), market=src.get('market'), inherited=bool(src.get('inherited')),
                          origin=src.get('origin_name') if src.get('inherited') else None,
                          # EXTENSION POINT (richer previews): add e.g. `image`, `description` or an
                          # `embedUrl` here and render it in rules_ui/src/nodes.jsx::LinkPreview.
@@ -121,6 +122,11 @@ def build_graph(chain: list[dict], entry: dict, eff: dict, issues: list[dict]) -
     for n in nodes:
         n['data']['badges'] = badges.get(n['id'], [])
     return {'nodes': nodes, 'edges': edges}
+
+
+def _own_refs(links_by_ref, docs) -> list[str]:
+    """Ids of the links a node stands for that belong to this level (inherited ones cannot be edited here)."""
+    return [d['_ref'] for d in docs if d['_ref'] in links_by_ref and not links_by_ref[d['_ref']].get('inherited')]
 
 
 def _inherited(links_by_ref, doc) -> bool:

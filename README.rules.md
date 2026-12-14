@@ -147,3 +147,13 @@ Marked in the code as `TODO (coming)`:
 - Scale testing and background import jobs with progress (`importer.py`)
 - GTIN check-digit and other standard validation (`service.py`)
 - Richer link previews (extension point in `graph.py` and `nodes.jsx`)
+
+## Editing in the graph
+
+Users who can edit see small **Edit** buttons on nodes:
+
+- **Link node**: change title, URL, language and market, or delete the link. Editing an inherited link creates an override at this level.
+- **Language / market node**: change the code on every link of this level beneath it.
+- **Link type node**: **Make default** sets the default link type.
+
+While you type, the change is dry-run through `POST /rules-api/tenants/<tid>/scopes/<sid>/edit` (`{ops, dryRun}`) and the publish checks that would result are shown in the editor. Without `dryRun` the changes are validated together and then written.

@@ -5,6 +5,7 @@ header and the service trusts it. Roles/tenant isolation are enforced as if that
 """
 from __future__ import annotations
 
+import copy
 import re
 import json
 import os
@@ -214,6 +215,43 @@ def create_app(store: Store | None = None, client: publisher.DataEntryClient | N
         load(tid, sid, write=True)
         link = service.validate_link(request.get_json(force=True))
         return jsonify(store.upsert_link(tid, sid, link, request.args.get('id'))), 200
+
+    @app.post(PREFIX + '/tenants/<tid>/scopes/<sid>/edit')
+    def edit_links(tid, sid):
+        """Several link changes at once, used by editing in the graph. body: {ops: [{op: 'put', id?, link} |
+        {op: 'delete', id}], dryRun}. All ops are validated first; with dryRun nothing is written and the publish
+        checks that the result would have are returned, so the graph can show badges while the user types."""
+        by_id = load(tid, sid, write=True)
+        body = request.get_json(force=True)
+        ops = body.get('ops') or []
+        own = {l['id'] for l in by_id[sid]['links']}
+        clean = []
+        for op in ops:
+            if op.get('op') == 'delete' and op.get('id') in own:
+                clean.append(op)
+            elif op.get('op') == 'put' and (not op.get('id') or op['id'] in own):
+                clean.append({**op, 'link': service.validate_link(op.get('link') or {})})
+            else:
+                raise service.ValidationError('unknown change, or a link that belongs to another level')
+        trial = copy.deepcopy(by_id)
+        links = trial[sid]['links']
+        for n, op in enumerate(clean):
+            if op['op'] == 'delete':
+                links[:] = [l for l in links if l['id'] != op['id']]
+            elif op.get('id'):
+                links[:] = [{**l, **op['link']} if l['id'] == op['id'] else l for l in links]
+            else:
+                links.append({**op['link'], 'id': f'new{n}', 'scope_id': sid})
+        view = service.scope_view(trial, sid)
+        result = {'issues': view['issues'], 'blocking': bool(engine.blocking(view['documentIssues'], STRICT))}
+        if body.get('dryRun'):
+            return jsonify(result)
+        for op in clean:
+            if op['op'] == 'delete':
+                store.delete_link(tid, sid, op['id'])
+            else:
+                store.upsert_link(tid, sid, op['link'], op.get('id'))
+        return jsonify(result)
 
     @app.delete(PREFIX + '/tenants/<tid>/scopes/<sid>/links/<lid>')
     def delete_link(tid, sid, lid):
