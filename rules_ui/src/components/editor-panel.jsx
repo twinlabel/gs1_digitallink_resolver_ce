@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, FilePlus2, Pencil, RotateCcw, Trash2, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,6 +9,9 @@ import { Pill } from '@/components/ui-bits.jsx';
 import { cn } from '@/lib/utils';
 import { api } from '@/api.js';
 import { DetailsSection } from '@/components/details-section.jsx';
+import { LinkTypeSelect, linkTypeLabel, linkTypesOf } from '@/components/link-type-select.jsx';
+import { PageBuilder } from '@/components/page-builder.jsx';
+import { PhonePreview } from '@/components/phone-preview.jsx';
 
 const EMPTY = { linktype: 'gs1:pip', href: '', title: '', language: '', market: '' };
 
@@ -42,10 +45,44 @@ function RuleField({ label, hint, value, item, disabled, placeholder, onSave, on
   );
 }
 
+// The default link type is picked from the GS1 list. On a product it must already have a link: if not, the value is
+// held back and the manager is asked to add that link first (a default with nothing behind it would serve nothing).
+function DefaultTypeField({ item, value, meta, disabled, missing, onPick, onClear, onAdd, onCreatePage }) {
+  const hasTemplate = (t) => linkTypesOf(meta).find((x) => x.linktype === t)?.template;
+  return (
+    <div className={cn('rounded-xl border p-3 transition-colors', item?.inherited && 'border-dashed bg-muted/40')}>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <Label className="text-sm">Default link type</Label>
+        <Origin item={item} />
+      </div>
+      <div className="flex gap-1.5">
+        <LinkTypeSelect value={missing || value} meta={meta} disabled={disabled} onChange={onPick}
+          className={cn('h-8 w-full', item?.inherited && !missing && 'text-muted-foreground')} />
+        {item && !item.inherited && !disabled && (
+          <Button variant="ghost" size="icon" className="size-8" title="Use the inherited value" onClick={onClear}><RotateCcw className="size-3.5" /></Button>
+        )}
+      </div>
+      {missing ? (
+        <div className="mt-2 space-y-2 rounded-lg border border-amber-300/60 bg-amber-50 p-2.5 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          <p className="flex gap-1.5"><TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+            <span>This product has no <b>{linkTypeLabel(meta, missing)}</b> link yet. Add one and it becomes the default.</span></p>
+          <div className="flex flex-wrap gap-1.5">
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onAdd}>Add a link</Button>
+            {hasTemplate(missing) && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onCreatePage}><FilePlus2 className="size-3" /> Create a page</Button>}
+          </div>
+        </div>
+      ) : <p className="mt-1.5 text-xs text-muted-foreground">Served when the visitor does not ask for a specific type.</p>}
+    </div>
+  );
+}
+
 // Edit surface. Inherited values are muted and labelled; "Override" copies one down to this level.
 export function EditorPanel({ tid, view, selectedLink, canEdit, reload, meta }) {
   const [link, setLink] = useState(EMPTY);
   const [linkId, setLinkId] = useState(null);
+  const [pendingDefault, setPendingDefault] = useState('');
+  const [builder, setBuilder] = useState(null); // link type whose template page is being built
+  const [showPreview, setShowPreview] = useState(false);
   const { effective, scope, ownRules } = view;
   const rule = (k) => effective.rules[k];
 
@@ -58,7 +95,7 @@ export function EditorPanel({ tid, view, selectedLink, canEdit, reload, meta }) 
     if (l) startEdit(l);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLink]);
-  useEffect(() => { setLink(EMPTY); setLinkId(null); }, [scope.id]);
+  useEffect(() => { setLink(EMPTY); setLinkId(null); setPendingDefault(''); setShowPreview(false); }, [scope.id]);
 
   const guard = async (fn, ok) => {
     try { await fn(); ok && toast.success(ok); reload(); } catch (e) { toast.error(e.message); }
@@ -67,6 +104,18 @@ export function EditorPanel({ tid, view, selectedLink, canEdit, reload, meta }) 
   const clearRule = (k) => {
     const { [k]: _gone, ...rest } = ownRules;
     return guard(() => api.setRules(tid, scope.id, rest), 'Using the inherited value again');
+  };
+  const isProduct = scope.kind === 'sku' || scope.kind === 'qualifier';
+  const pickDefault = (v) => {
+    if (isProduct && !effective.links.some((l) => l.linktype === v)) { setPendingDefault(v); return; }
+    setPendingDefault('');
+    saveRule({ defaultLinktype: v });
+  };
+  const settleDefault = async (linktype) => {
+    if (pendingDefault && pendingDefault === linktype) {
+      setPendingDefault('');
+      try { await api.setRules(tid, scope.id, { ...ownRules, defaultLinktype: linktype }); toast.success('Default link type saved'); } catch (e) { toast.error(e.message); }
+    }
   };
   const set = (k) => (e) => setLink((l) => ({ ...l, [k]: e.target.value }));
   const ff = rule('finalFallback');
@@ -78,9 +127,11 @@ export function EditorPanel({ tid, view, selectedLink, canEdit, reload, meta }) 
       {scope.kind !== 'tenant' && <Separator />}
       <section className="space-y-2.5">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Rules</h3>
-        <RuleField label="Default link type" item={rule('defaultLinktype')} value={rule('defaultLinktype')?.value || ''}
-          disabled={!canEdit} placeholder="gs1:pip" hint="Served when the visitor does not ask for a specific type."
-          onSave={(v) => saveRule({ defaultLinktype: v })} onClear={() => clearRule('defaultLinktype')} />
+        <DefaultTypeField item={rule('defaultLinktype')} value={rule('defaultLinktype')?.value || ''} meta={meta}
+          disabled={!canEdit} missing={pendingDefault} onPick={pickDefault}
+          onClear={() => { setPendingDefault(''); clearRule('defaultLinktype'); }}
+          onAdd={() => { setLink({ ...EMPTY, linktype: pendingDefault }); setLinkId(null); }}
+          onCreatePage={() => setBuilder(pendingDefault)} />
         <RuleField label="Fallback language" item={rule('fallbackLanguage')} value={rule('fallbackLanguage')?.value || ''}
           disabled={!canEdit} placeholder="en" hint="Used when no link matches the visitor's language."
           onSave={(v) => saveRule({ fallbackLanguage: v })} onClear={() => clearRule('fallbackLanguage')} />
@@ -101,7 +152,7 @@ export function EditorPanel({ tid, view, selectedLink, canEdit, reload, meta }) 
                 <div className="truncate text-sm font-medium text-foreground">{l.title}</div>
                 <div className="truncate text-xs">{l.href}</div>
               </div>
-              <Pill tone="info">{l.linktype.replace('gs1:', '')}</Pill>
+              <Pill tone="info">{linkTypeLabel(meta, l.linktype)}</Pill>
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
               <Pill tone="muted">{l.language || 'any language'}</Pill>
@@ -127,10 +178,27 @@ export function EditorPanel({ tid, view, selectedLink, canEdit, reload, meta }) 
           <section className="space-y-3">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{linkId ? 'Edit link' : 'Add or override a link'}</h3>
             <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1.5"><Label className="text-xs text-muted-foreground">Link type</Label><Input value={link.linktype} onChange={set('linktype')} /></div>
+              <div className="space-y-1.5"><Label className="text-xs text-muted-foreground">Link type</Label><LinkTypeSelect value={link.linktype} meta={meta} onChange={(v) => setLink((l) => ({ ...l, linktype: v }))} /></div>
               <div className="space-y-1.5"><Label className="text-xs text-muted-foreground">Title</Label><Input value={link.title} onChange={set('title')} /></div>
             </div>
-            <div className="space-y-1.5"><Label className="text-xs text-muted-foreground">URL</Label><Input value={link.href} onChange={set('href')} placeholder="https://…" /></div>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs text-muted-foreground">URL</Label>
+                {linkTypesOf(meta).find((x) => x.linktype === link.linktype)?.template && (
+                  <button type="button" className="flex items-center gap-1 text-xs font-medium text-primary hover:underline" onClick={() => setBuilder(link.linktype)}>
+                    <FilePlus2 className="size-3" /> No page yet? Create one
+                  </button>
+                )}
+              </div>
+              <div className="flex gap-1.5">
+                <Input value={link.href} onChange={(e) => { set('href')(e); }} placeholder="https://…" />
+                <Button type="button" variant={showPreview ? 'secondary' : 'outline'} size="icon" className="shrink-0" title="Preview on a phone"
+                  disabled={!/^https?:\/\//.test(link.href)} onClick={() => setShowPreview((v) => !v)}>
+                  {showPreview ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </Button>
+              </div>
+              {showPreview && /^https?:\/\//.test(link.href) && <div className="pt-2"><PhonePreview url={link.href} width={230} /></div>}
+            </div>
             <div className="grid grid-cols-2 gap-2.5">
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">Language (empty = any)</Label>
@@ -143,11 +211,16 @@ export function EditorPanel({ tid, view, selectedLink, canEdit, reload, meta }) 
               </div>
             </div>
             <div className="flex gap-2">
-              <Button className="flex-1" onClick={() => guard(async () => { await api.putLink(tid, scope.id, link, linkId); setLink(EMPTY); setLinkId(null); }, 'Link saved')}>Save link</Button>
+              <Button className="flex-1" onClick={() => guard(async () => { await api.putLink(tid, scope.id, link, linkId); await settleDefault(link.linktype); setLink(EMPTY); setLinkId(null); setShowPreview(false); }, 'Link saved')}>Save link</Button>
               {(linkId || link.href || link.title) && <Button variant="ghost" onClick={() => { setLink(EMPTY); setLinkId(null); }}>Cancel</Button>}
             </div>
           </section>
         </>
+      )}
+      {builder && (
+        <PageBuilder open tid={tid} scope={scope} settings={view.settings} linktype={builder} meta={meta}
+          onOpenChange={(o) => !o && setBuilder(null)}
+          onSaved={async (lt) => { await settleDefault(lt); reload(); }} />
       )}
     </div>
   );

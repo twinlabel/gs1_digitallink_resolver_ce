@@ -5,8 +5,8 @@ import re
 
 import engine
 import graph as graphmod
+from link_types import LINKTYPE_IDS
 
-LINKTYPE_RE = re.compile(r'^gs1:[A-Za-z][A-Za-z0-9]*$')
 LANG_RE = re.compile(r'^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$')
 MARKET_RE = re.compile(r'^[A-Z]{2}$')
 DOMAIN_RE = re.compile(r'^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$')
@@ -131,8 +131,8 @@ def simulate_scope(by_id: dict, scope_id: str, request: dict) -> dict:
 
 
 def validate_link(link: dict) -> dict:
-    if not LINKTYPE_RE.match(link.get('linktype') or ''):
-        raise ValidationError("linktype must look like 'gs1:pip'")
+    if (link.get('linktype') or '') not in LINKTYPE_IDS:
+        raise ValidationError('choose one of the GS1 link types from the list')
     if not re.match(r'^https?://', link.get('href') or ''):
         raise ValidationError('href must be an http(s) URL')
     if not (link.get('title') or '').strip():
@@ -150,8 +150,8 @@ def validate_link(link: dict) -> dict:
 def validate_rules(rules: dict) -> dict:
     out = {}
     if rules.get('defaultLinktype'):
-        if not LINKTYPE_RE.match(rules['defaultLinktype']):
-            raise ValidationError("defaultLinktype must look like 'gs1:pip'")
+        if rules['defaultLinktype'] not in LINKTYPE_IDS:
+            raise ValidationError('defaultLinktype must be one of the GS1 link types in the list')
         out['defaultLinktype'] = rules['defaultLinktype']
     if rules.get('fallbackLanguage'):
         if not LANG_RE.match(rules['fallbackLanguage']):

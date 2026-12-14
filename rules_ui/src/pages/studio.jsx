@@ -137,7 +137,7 @@ export function StudioPage({ page, arg, go }) {
             <TabsTrigger value="publish">Publish</TabsTrigger>
           </TabsList>
           <div className="min-h-0 flex-1 overflow-auto px-4 pb-6">
-            <TabsContent value="test"><SimulatorPanel tid={ws.tid} sid={sid} onResult={setHighlight} /></TabsContent>
+            <TabsContent value="test"><SimulatorPanel tid={ws.tid} sid={sid} onResult={setHighlight} meta={ws.meta} /></TabsContent>
             <TabsContent value="rules">
               <EditorPanel tid={ws.tid} view={view} selectedLink={selectedLink} canEdit={edit} reload={ws.refresh} meta={ws.meta} />
             </TabsContent>
