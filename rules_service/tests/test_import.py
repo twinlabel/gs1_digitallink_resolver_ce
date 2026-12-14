@@ -113,6 +113,35 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(patch('id.aurelia.com/path').status_code, 400)
         self.assertEqual(patch('Id.Aurelia.com').get_json()['settings'], {'domain': 'id.aurelia.com'})
 
+    def test_wrong_check_digit_is_an_error(self):
+        bad = HEADER + 'S1,2000001000374,Bad,Bluebrook,,,,,,,,\n'
+        row = self.post(csv=bad).get_json()['rows'][0]
+        self.assertEqual(row['action'], 'error')
+        self.assertIn('GTIN check digit is wrong (should end in 3)', row['problems'])
+
+    def test_qualifier_rows_create_the_22_10_21_levels(self):
+        csv = ('gtin,title,brand,pip_url,variant,batch,serial\n'
+               '2000001000373,Water,Bluebrook,,,,\n'          # the product row can come after its batches
+               '2000001000373,,Bluebrook,https://e.com/lot,,LOT1,\n'
+               '2000001000373,,Bluebrook,,V2,LOT1,SER9\n'
+               '2000001000373,,Bluebrook,,,,\n'
+               '2000001000373,,Bluebrook,,,LOT/1,\n'
+               '2000001000748,,Bluebrook,,,L1,\n')
+        rows = self.post(csv=csv).get_json()['rows']
+        self.assertEqual([r['action'] for r in rows], ['create', 'create', 'create', 'error', 'error', 'error'])
+        self.assertIn('duplicate GTIN in this file', rows[3]['problems'])
+        self.assertTrue(any('AI 10' in p for p in rows[4]['problems']))
+        self.assertTrue(any('does not exist' in p for p in rows[5]['problems']))
+        csv = '\n'.join([csv.split('\n')[0]] + [csv.split('\n')[i] for i in (2, 1, 3)]) + '\n'
+        self.post(csv=csv, apply='1')
+        by_id = self.by_id()
+        keys = sorted(s['key'] for s in by_id.values() if s['kind'] == 'qualifier')
+        self.assertEqual(keys, ['10=LOT1', '10=LOT1', '21=SER9', '22=V2'])
+        lot = next(s for s in by_id.values() if s['key'] == '10=LOT1' and by_id[s['parent_id']]['kind'] == 'sku')
+        self.assertEqual(self.store.get_scope('retail', lot['id'])['links'][0]['href'], 'https://e.com/lot')
+        self.assertEqual(service.digital_link(by_id, next(s['id'] for s in by_id.values() if s['key'] == '21=SER9')),
+                         None)  # no brand domain set: nothing generated
+
 
 if __name__ == '__main__':
     unittest.main()

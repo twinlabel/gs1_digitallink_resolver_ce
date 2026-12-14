@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test src/layout.test.mjs src/completeness.test.mjs",
+    "test": "node --test src/layout.test.mjs src/completeness.test.mjs src/gs1.test.mjs",
     "preview:assets": "mkdir -p public/preview/pyodide && cp node_modules/pyodide/pyodide.mjs node_modules/pyodide/pyodide.asm.js node_modules/pyodide/pyodide.asm.wasm node_modules/pyodide/python_stdlib.zip node_modules/pyodide/pyodide-lock.json public/preview/pyodide/"
   },
   "dependencies": {

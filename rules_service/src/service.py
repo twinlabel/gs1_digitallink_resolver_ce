@@ -165,17 +165,46 @@ def validate_rules(rules: dict) -> dict:
     return out
 
 
+# GS1 General Specifications: AI 22, 10 and 21 hold 1-20 characters. We accept the safe subset
+# (letters, digits, - . _) so the value can be written into a Digital Link path without escaping.
+QUALIFIER_VALUE_RE = re.compile(r'^[A-Za-z0-9._-]{1,20}$')
+
+
+def gtin14(raw: str | None) -> str | None:
+    """GTIN-8/12/13/14 -> zero-padded GTIN-14, or None if it is not 8, 12, 13 or 14 digits."""
+    digits = re.sub(r'\s', '', raw or '')
+    if not digits.isdigit() or len(digits) not in (8, 12, 13, 14):
+        return None
+    return digits.zfill(14)
+
+
+def expected_check_digit(first13: str) -> int:
+    total = sum(int(d) * (3 if i % 2 == 0 else 1) for i, d in enumerate(first13))
+    return (10 - total % 10) % 10
+
+
+def check_digit_ok(g14: str) -> bool:
+    return expected_check_digit(g14[:-1]) == int(g14[-1])
+
+
+def validate_qualifier(ai: str, value: str) -> None:
+    if ai not in engine.AI_ORDER:
+        raise ValidationError("qualifier key must look like '22=ABC', '10=LOT1' or '21=SER1'")
+    if not QUALIFIER_VALUE_RE.match(value or ''):
+        raise ValidationError(f'AI {ai} must be 1-20 characters: letters, digits, "-", "." or "_"')
+
+
 def validate_new_scope(parent: dict, kind: str, key: str | None) -> str | None:
-    # TODO (coming): GTIN check-digit and other standard validation beyond the publish checks.
     if CHILD_KIND[parent['kind']] != kind:
         raise ValidationError(f"a {kind} cannot be created under a {parent['kind']}")
     if kind == 'sku':
         if not re.match(r'^\d{14}$', key or ''):
             raise ValidationError('a SKU needs a 14-digit GTIN as its key')
+        if not check_digit_ok(key):
+            raise ValidationError(f'GTIN check digit is wrong: the last digit should be {expected_check_digit(key[:-1])}')
     elif kind == 'qualifier':
         ai, _, value = (key or '').partition('=')
-        if ai not in engine.AI_ORDER or not value or '/' in value:
-            raise ValidationError("qualifier key must look like '22=ABC', '10=LOT1' or '21=SER1'")
+        validate_qualifier(ai, value)
         if parent['kind'] == 'qualifier':
             parent_ai = parent['key'].split('=')[0]
             if engine.AI_ORDER.index(ai) <= engine.AI_ORDER.index(parent_ai):
