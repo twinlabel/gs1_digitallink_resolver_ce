@@ -13,8 +13,10 @@ import { BatchPublish } from '@/components/batch-publish.jsx';
 import { useWorkspace } from '@/lib/workspace.jsx';
 import { cn } from '@/lib/utils';
 
-const TEMPLATE = 'sku,gtin,title,brand,category,net_content,description,country_of_origin,price_eur,image_url,pip_url\n'
-  + 'SKU-0001,2000001000373,Example Sparkling Water 500 ml,Example Brand,Beverages,500 ml,Sample description,DE,3.44,2000001000373.png,https://example.com/products/2000001000373\n';
+// Rows with variant / batch / serial are qualifier levels (AI 22 -> 10 -> 21) of the product with that GTIN.
+const TEMPLATE = 'sku,gtin,title,brand,category,net_content,description,country_of_origin,price_eur,image_url,pip_url,variant,batch,serial\n'
+  + 'SKU-0001,2000001000373,Example Sparkling Water 500 ml,Example Brand,Beverages,500 ml,Sample description,DE,3.44,2000001000373.png,https://example.com/products/2000001000373,,,\n'
+  + ',2000001000373,,Example Brand,,,,,,,https://example.com/batch/LOT1,,LOT1,\n';
 
 const suggest = (brand) => `id.${brand.toLowerCase().replace(/[^a-z0-9]+/g, '')}.com`;
 
@@ -158,7 +160,7 @@ export function ImportPage({ go }) {
                       {rows.map((r) => (
                         <TableRow key={r.row}>
                           <TableCell className="pl-5 tabular-nums text-muted-foreground">{r.row}</TableCell>
-                          <TableCell className="font-mono text-xs">{r.gtin || '—'}</TableCell>
+                          <TableCell className="font-mono text-xs">{r.gtin || '—'}{r.qualifiers && <span className="text-muted-foreground">/{r.qualifiers}</span>}</TableCell>
                           <TableCell className="max-w-64 truncate">{r.title}</TableCell>
                           <TableCell>{r.brand}</TableCell>
                           <TableCell><Pill tone={ACTION[r.action][0]}>{ACTION[r.action][1]}</Pill></TableCell>
