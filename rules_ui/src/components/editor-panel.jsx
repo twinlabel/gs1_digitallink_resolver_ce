@@ -8,6 +8,7 @@ import { Separator } from '@/components/ui/separator';
 import { Pill } from '@/components/ui-bits.jsx';
 import { cn } from '@/lib/utils';
 import { api } from '@/api.js';
+import { DetailsSection } from '@/components/details-section.jsx';
 
 const EMPTY = { linktype: 'gs1:pip', href: '', title: '', language: '', market: '' };
 
@@ -73,6 +74,8 @@ export function EditorPanel({ tid, view, selectedLink, canEdit, reload, meta }) 
   return (
     <div className="space-y-5">
       {!canEdit && <div className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">You can view this level but not change it with your role.</div>}
+      <DetailsSection tid={tid} view={view} canEdit={canEdit} reload={reload} />
+      {scope.kind !== 'tenant' && <Separator />}
       <section className="space-y-2.5">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Rules</h3>
         <RuleField label="Default link type" item={rule('defaultLinktype')} value={rule('defaultLinktype')?.value || ''}

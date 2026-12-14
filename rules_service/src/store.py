@@ -16,7 +16,9 @@ CREATE TABLE IF NOT EXISTS memberships (
   user TEXT NOT NULL, tenant_id TEXT NOT NULL, brand_id TEXT, role TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS scopes (
   id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, kind TEXT NOT NULL, parent_id TEXT,
-  key TEXT, name TEXT NOT NULL, rules TEXT NOT NULL DEFAULT '{}');
+  key TEXT, name TEXT NOT NULL, rules TEXT NOT NULL DEFAULT '{}', settings TEXT NOT NULL DEFAULT '{}');
+CREATE TABLE IF NOT EXISTS images (
+  scope_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, mime TEXT NOT NULL, data BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS links (
   id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, scope_id TEXT NOT NULL, linktype TEXT NOT NULL,
   href TEXT NOT NULL, title TEXT NOT NULL, type TEXT NOT NULL DEFAULT 'text/html',
@@ -41,6 +43,8 @@ class Store:
         self.lock = threading.RLock()
         with self.lock:
             self.db.executescript(SCHEMA)
+            if 'settings' not in [r[1] for r in self.db.execute('PRAGMA table_info(scopes)')]:
+                self.db.execute("ALTER TABLE scopes ADD COLUMN settings TEXT NOT NULL DEFAULT '{}'")  # older databases
 
     def _all(self, sql, args=()):
         with self.lock:
@@ -70,10 +74,11 @@ class Store:
                          'WHERE m.user = ?', (user,))
 
     # scopes ----------------------------------------------------------------------------------
-    def create_scope(self, tenant_id, kind, parent_id, key, name, rules=None, scope_id=None) -> dict:
+    def create_scope(self, tenant_id, kind, parent_id, key, name, rules=None, scope_id=None, settings=None) -> dict:
         sid = scope_id or new_id()
-        self._run('INSERT INTO scopes (id, tenant_id, kind, parent_id, key, name, rules) VALUES (?,?,?,?,?,?,?)',
-                  (sid, tenant_id, kind, parent_id, key, name, json.dumps(rules or {})))
+        self._run('INSERT INTO scopes (id, tenant_id, kind, parent_id, key, name, rules, settings) '
+                  'VALUES (?,?,?,?,?,?,?,?)',
+                  (sid, tenant_id, kind, parent_id, key, name, json.dumps(rules or {}), json.dumps(settings or {})))
         return self.get_scope(tenant_id, sid)
 
     def get_scope(self, tenant_id, scope_id) -> dict | None:
@@ -81,6 +86,7 @@ class Store:
         if not row:
             return None
         row['rules'] = json.loads(row['rules'])
+        row['settings'] = json.loads(row['settings'])
         row['links'] = self._all('SELECT * FROM links WHERE scope_id = ? AND tenant_id = ? ORDER BY linktype, id',
                                  (scope_id, tenant_id))
         return row
@@ -90,10 +96,14 @@ class Store:
         links = self._all('SELECT * FROM links WHERE tenant_id = ? ORDER BY linktype, id', (tenant_id,))
         for r in rows:
             r['rules'] = json.loads(r['rules'])
+            r['settings'] = json.loads(r['settings'])
             r['links'] = [l for l in links if l['scope_id'] == r['id']]
         return rows
 
-    def update_scope(self, tenant_id, scope_id, name=None, rules=None):
+    def update_scope(self, tenant_id, scope_id, name=None, rules=None, settings=None):
+        if settings is not None:
+            self._run('UPDATE scopes SET settings = ? WHERE id = ? AND tenant_id = ?',
+                      (json.dumps(settings), scope_id, tenant_id))
         if name is not None:
             self._run('UPDATE scopes SET name = ? WHERE id = ? AND tenant_id = ?', (name, scope_id, tenant_id))
         if rules is not None:
@@ -105,6 +115,7 @@ class Store:
             self.delete_scope(tenant_id, child['id'])
         self._run('DELETE FROM links WHERE scope_id = ? AND tenant_id = ?', (scope_id, tenant_id))
         self._run('DELETE FROM publications WHERE scope_id = ? AND tenant_id = ?', (scope_id, tenant_id))
+        self._run('DELETE FROM images WHERE scope_id = ? AND tenant_id = ?', (scope_id, tenant_id))
         self._run('DELETE FROM scopes WHERE id = ? AND tenant_id = ?', (scope_id, tenant_id))
 
     # links ---------------------------------------------------------------------------------
@@ -127,6 +138,14 @@ class Store:
 
     def delete_link(self, tenant_id, scope_id, link_id):
         self._run('DELETE FROM links WHERE id = ? AND scope_id = ? AND tenant_id = ?', (link_id, scope_id, tenant_id))
+
+    # product images --------------------------------------------------------------------------
+    def set_image(self, tenant_id, scope_id, mime: str, data: bytes):
+        self._run('INSERT OR REPLACE INTO images (scope_id, tenant_id, mime, data) VALUES (?,?,?,?)',
+                  (scope_id, tenant_id, mime, data))
+
+    def get_image(self, tenant_id, scope_id) -> dict | None:
+        return self._one('SELECT mime, data FROM images WHERE scope_id = ? AND tenant_id = ?', (scope_id, tenant_id))
 
     # publications ----------------------------------------------------------------------------
     def save_publication(self, tenant_id, scope_id, anchor, content_hash, snapshot):

@@ -9,6 +9,7 @@ export const DEMO_USERS = [
   { email: 'anna@nordicfoods.example', name: 'Anna Brand', role: 'Brand manager' },
   { email: 'vera@nordicfoods.example', name: 'Vera Viewer', role: 'Viewer' },
   { email: 'admin@othercorp.example', name: 'Otto Other', role: 'Other tenant' },
+  { email: 'admin@retail.example', name: 'Rita Retail', role: 'Retail Test Group (import demo)' },
 ];
 
 function flatten(node, out = []) {

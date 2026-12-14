@@ -103,7 +103,7 @@ The UI is a dashboard shell built with React 19, Tailwind v4 and shadcn/ui (new-
 | Catalogue | Brands & products, Checks (live) |
 | Rule library | Default link types, Languages & markets, Final fallbacks (placeholder) |
 | Governance | Members & roles, Approvals, Audit log & rollback (placeholder) |
-| Admin | Bulk import, Standards checks, Authentication & SSO (placeholder) |
+| Admin | Bulk import (live); Standards checks, Authentication & SSO (placeholder) |
 
 Placeholder pages are marked "Soon" in the sidebar and list what is planned; they match the `TODO (coming)` items above. The Rule graph lays out top to bottom and zooms to the winning path after a test scan; opening it folds the sidebar to icons to give the graph room.
 
@@ -112,6 +112,16 @@ Live scan map: a demo with simulated scans (no real data) of ten Pernod Ricard b
 Guided setup ("Start here"): a product with no links opens a step-by-step view instead of an empty graph (Start here → Product page → Languages → More links → Done); it can be reopened from the **Guide** button in the graph header. It explains GS1 link types and language support, requires one `gs1:pip` product page, then offers recipes, sustainability, certificates, packaging, safety/allergens plus unscored ideas (instructions, support, product registration). It writes normal links, so they appear in the graph. Code: `components/start-here.jsx`.
 
 Completeness score (per GTIN): product page 40%, product page in 2+ languages 10%, and 10% each for recipes, sustainability, certificates, packaging, safety/allergens, up to 100%. Inherited links count and are labelled with their origin; a brand shows the average of its products. Shown on Brands & products and in the graph header. Weights and types live in `src/lib/completeness.js` (tested in `src/completeness.test.mjs`). Demo products at 0%, 40% and 90% are seeded under the Nordic Bakery brand (`rules_service/src/seed.py`).
+
+Bulk import (`#/import`, `G I`): upload a products CSV and optionally a ZIP of images, set a resolver domain per brand, review a dry run, then import. Backend: `rules_service/src/importer.py`, `POST /rules-api/tenants/<tid>/import` (multipart: `csv`, `images`, `domains`, `create_brands`, `apply`; without `apply` it is a dry run).
+
+- Required columns: `gtin`, `title`, `brand`. Optional: description, category, net content, country of origin, price, currency, internal SKU, `pip_url`, `image_url` (a file name in the ZIP).
+- GTINs of 8, 12 or 13 digits are zero-padded to GTIN-14. A wrong check digit is a note, not an error. A GTIN owned by another tenant is an error. Re-importing the same GTIN under the same brand updates it.
+- `pip_url` becomes a `gs1:pip` link. It is language-neutral (no language, no market): an English-only link leaves other languages with a 300 choice, which strict mode (`STRICT_SINGLE_ANSWER=1`) blocks at publish.
+- The CSV's `gs1_digital_link` column is ignored; the layer generates it as `https://<brand domain>/01/<gtin>[/22/..][/10/..][/21/..]`.
+- Brand domain: `settings.domain` on the brand scope (a bare host name such as `id.brand.com`, validated, not DNS-checked). It only generates and shows Digital Links; publishing still goes through the one Data Entry API.
+- Images are stored in the rules-service (`images` table) and served by `GET .../scopes/<sid>/image`; PNG, JPEG and WebP only, 2 MB each. Limits: 2000 rows, 60 MB unpacked ZIP, 70 MB request (also set in `rules_ui/nginx.conf`).
+- Demo: tenant "Retail Test Group" (user `admin@retail.example`, "Rita Retail" in the UI) is seeded empty for trying the import.
 
 Icons: the DuoIcons set (`@duo-icons/react`, requires React 19). It has no arrows, chevrons or search glyphs, so those few utility icons come from `lucide-react`. The shadcn components in `src/components/ui` were copied from the shadcn registry sources.
 
@@ -122,6 +132,6 @@ Marked in the code as `TODO (coming)`:
 - Authentication and SSO (`main.py`, `api.js`)
 - Draft/publish approval workflow (`publisher.py`)
 - Audit log and rollback (`publisher.py`)
-- CSV bulk import and scale testing (`service.py`)
+- Scale testing and background import jobs with progress (`importer.py`)
 - GTIN check-digit and other standard validation (`service.py`)
 - Richer link previews (extension point in `graph.py` and `nodes.jsx`)

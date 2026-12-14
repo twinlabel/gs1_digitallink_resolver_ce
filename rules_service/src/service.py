@@ -9,6 +9,8 @@ import graph as graphmod
 LINKTYPE_RE = re.compile(r'^gs1:[A-Za-z][A-Za-z0-9]*$')
 LANG_RE = re.compile(r'^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$')
 MARKET_RE = re.compile(r'^[A-Z]{2}$')
+DOMAIN_RE = re.compile(r'^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$')
+PRODUCT_FIELDS = ('sku', 'category', 'net_content', 'description', 'country_of_origin', 'price_eur', 'image_name')
 CHILD_KIND = {'tenant': 'brand', 'brand': 'sku', 'sku': 'qualifier', 'qualifier': 'qualifier'}
 
 
@@ -53,6 +55,47 @@ def qualifier_path(chain: list[dict]) -> list[tuple[str, str]]:
     return [tuple(s['key'].split('=', 1)) for s in chain if s['kind'] == 'qualifier']
 
 
+def normalise_domain(value: str | None) -> str | None:
+    """'https://ID.Brand.com/' -> 'id.brand.com'. A resolver domain is a bare host name."""
+    value = (value or '').strip().lower()
+    value = re.sub(r'^https?://', '', value).rstrip('/')
+    if not value:
+        return None
+    if not DOMAIN_RE.match(value):
+        raise ValidationError("domain must be a host name such as 'id.brandname.com' (no path or port)")
+    return value
+
+
+def validate_settings(kind: str, settings: dict) -> dict:
+    """Brand: the brand's own resolver domain. Product (SKU): descriptive data from imports."""
+    if kind == 'brand':
+        domain = normalise_domain(settings.get('domain'))
+        return {'domain': domain} if domain else {}
+    if kind == 'sku':
+        out = {k: str(settings[k]).strip()[:2000] for k in PRODUCT_FIELDS if settings.get(k) not in (None, '')}
+        origin = out.get('country_of_origin')
+        if origin and not MARKET_RE.match(origin.upper()):
+            raise ValidationError('country_of_origin must be an ISO 3166-1 alpha-2 code such as DE')
+        if origin:
+            out['country_of_origin'] = origin.upper()
+        return out
+    if settings:
+        raise ValidationError(f'a {kind} has no settings')
+    return {}
+
+
+def digital_link(by_id: dict, scope_id: str) -> str | None:
+    """https://<brand domain>/01/<gtin>[/22/..][/10/..][/21/..]; None until the brand has a domain."""
+    chain = chain_of(by_id, scope_id)
+    brand = next((s for s in chain if s['kind'] == 'brand'), None)
+    sku = next((s for s in chain if s['kind'] == 'sku'), None)
+    domain = ((brand or {}).get('settings') or {}).get('domain')
+    if not (domain and sku):
+        return None
+    path = ''.join(f"/{s['key'].replace('=', '/')}" for s in chain if s['kind'] == 'qualifier')
+    return f"https://{domain}/01/{sku['key']}{path}"
+
+
 def scope_view(by_id: dict, scope_id: str, entries_cache: dict | None = None) -> dict:
     """Everything the UI needs for one scope: effective rules/links with origin, graph and issues."""
     chain = chain_of(by_id, scope_id)
@@ -67,7 +110,8 @@ def scope_view(by_id: dict, scope_id: str, entries_cache: dict | None = None) ->
             'breadcrumb': [{'id': s['id'], 'kind': s['kind'], 'name': s['name']} for s in chain],
             'ownRules': scope['rules'], 'effective': eff, 'graph': g,
             'issues': [i for i in issues if i['scope_id'] == scope_id], 'documentIssues': issues,
-            'compiled': engine.public_entry(entry), 'defaultLinktype': entry['defaultLinktype']}
+            'compiled': engine.public_entry(entry), 'defaultLinktype': entry['defaultLinktype'],
+            'settings': scope.get('settings') or {}, 'digitalLink': digital_link(by_id, scope_id)}
 
 
 def simulate_scope(by_id: dict, scope_id: str, request: dict) -> dict:

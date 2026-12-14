@@ -8,6 +8,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PageHeader, Pill, StatePill } from '@/components/ui-bits.jsx';
 import { NewScopeButton } from '@/components/new-scope.jsx';
+import { ProductImage } from '@/components/product-image.jsx';
+import { CopyButton } from '@/components/details-section.jsx';
 import { ScoreBar } from '@/components/score.jsx';
 import { completeness } from '@/lib/completeness.js';
 import { useWorkspace } from '@/lib/workspace.jsx';
@@ -43,7 +45,10 @@ export function ProductsPage({ go }) {
       <PageHeader
         title="Brands & products"
         description="Corporation → brand → product (GTIN) → batch or serial. Rules and links inherit downward."
-        actions={<NewScopeButton parent={tenant} canEdit={ws.canEdit('tenant')} />}
+        actions={<>
+          <Button variant="outline" onClick={() => go('import')}>Import CSV</Button>
+          <NewScopeButton parent={tenant} canEdit={ws.canEdit('tenant')} />
+        </>}
       />
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:w-72">
@@ -67,6 +72,7 @@ export function ProductsPage({ go }) {
             <TableRow className="bg-muted/40 hover:bg-muted/40">
               <TableHead className="pl-5">Name</TableHead>
               <TableHead>Level</TableHead>
+              <TableHead>Resolver domain / Digital Link</TableHead>
               <TableHead>Own links</TableHead>
               <TableHead>Completeness</TableHead>
               <TableHead>Default link type</TableHead>
@@ -77,7 +83,7 @@ export function ProductsPage({ go }) {
           </TableHeader>
           <TableBody>
             {shown.length === 0 && (
-              <TableRow><TableCell colSpan={8} className="h-32 text-center text-muted-foreground">Nothing matches “{q}”.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={9} className="h-32 text-center text-muted-foreground">Nothing matches “{q}”.</TableCell></TableRow>
             )}
             {shown.map((s) => {
               const v = ws.views[s.id];
@@ -92,7 +98,9 @@ export function ProductsPage({ go }) {
                 <TableRow key={s.id} className="group cursor-pointer" onClick={() => go('studio', s.id)}>
                   <TableCell className="pl-5">
                     <div className="flex items-center gap-3">
-                      <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-accent-foreground"><Icon size={16} /></span>
+                      {s.kind === 'sku'
+                        ? <ProductImage tid={ws.tid} sid={s.id} has={!!v?.settings?.image_name} size={32} />
+                        : <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-accent-foreground"><Icon size={16} /></span>}
                       <div>
                         <div className="font-medium">{s.name}</div>
                         {s.key && <div className="font-mono text-xs text-muted-foreground">{s.key}</div>}
@@ -100,6 +108,18 @@ export function ProductsPage({ go }) {
                     </div>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{LABEL[s.kind]}</TableCell>
+                  <TableCell onClick={(e) => e.stopPropagation()}>
+                    {s.kind === 'brand' && (v?.settings?.domain
+                      ? <span className="font-mono text-xs">{v.settings.domain}</span>
+                      : <button className="text-xs text-muted-foreground underline decoration-dotted hover:text-foreground" onClick={() => go('studio', s.id)}>Set domain</button>)}
+                    {s.kind !== 'brand' && v?.digitalLink && (
+                      <span className="flex items-center gap-1.5">
+                        <span className="max-w-72 truncate font-mono text-xs text-muted-foreground" title={v.digitalLink}>{v.digitalLink.replace('https://', '')}</span>
+                        <CopyButton text={v.digitalLink} label="" />
+                      </span>
+                    )}
+                    {s.kind !== 'brand' && !v?.digitalLink && <span className="text-muted-foreground">—</span>}
+                  </TableCell>
                   <TableCell className="tabular-nums">{own}</TableCell>
                   <TableCell>
                     {sc === null ? <span className="text-muted-foreground">—</span> : (

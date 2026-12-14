@@ -61,7 +61,8 @@ Dashboard with a collapsible sidebar, ⌘K palette, light/dark theme and `G`-the
 | Live scan map (embedded, and full-screen signage at `#/livemap/screen`) | Live demo, simulated data |
 | Default link types, Languages & markets, Final fallbacks | Placeholder |
 | Members & roles, Approvals, Audit log & rollback | Placeholder |
-| Bulk import, Standards checks, Authentication & SSO | Placeholder |
+| Bulk import (CSV + images ZIP, per-brand resolver domain) | Live |
+| Standards checks, Authentication & SSO | Placeholder |
 
 - **Rule graph:** tree on the left, top-to-bottom auto-layout. Node types: scope, request, link-type decision, language, market, fallback, link, outcome. Inherited values are muted and labelled; overrides are solid; validation badges sit on nodes. Link preview is title and URL, with an extension point for richer previews.
 - **Start here:** a product with no links opens a guided setup: explainer on link types and languages, required product page (`gs1:pip`), languages and fallback, then optional recipe, sustainability, certificate, packaging and safety links. Reopen it with the Guide button.
@@ -93,7 +94,7 @@ Each has a `TODO (coming)` seam in the code and a placeholder page:
 1. Authentication and SSO (today an `X-User` header is trusted; do not expose publicly).
 2. Draft/publish approval workflow.
 3. Audit log and rollback.
-4. Bulk CSV import and scale testing.
+4. Scale testing and background import jobs (CSV import itself is live; see `README.rules.md`).
 5. GTIN check-digit and other standard validation beyond the publish checks.
 
 Also open from the brief: editing directly on graph nodes (today edits use the side panel), and per-tenant configurable link-type catalogue and score weights.

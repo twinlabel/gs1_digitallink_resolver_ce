@@ -23,12 +23,12 @@ with tempfile.TemporaryDirectory() as tmp:
     store = Store(os.path.join(tmp, 'rules.db'))
     seed(store)
     users = ['admin@nordicfoods.example', 'anna@nordicfoods.example', 'vera@nordicfoods.example',
-             'admin@othercorp.example']
+             'admin@othercorp.example', 'admin@retail.example']
     snapshot = {
         'meta': {'narrowingOrder': engine.NARROWING_ORDER, 'languages': LANGUAGES, 'markets': MARKETS,
                  'aiOrder': engine.AI_ORDER},
         'memberships': {u: store.memberships(u) for u in users},
-        'scopes': {t: store.scopes(t) for t in ('nordic', 'other')},
+        'scopes': {t: store.scopes(t) for t in ('nordic', 'other', 'retail')},
     }
 with open(os.path.join(out, 'snapshot.json'), 'w') as f:
     json.dump(snapshot, f)
