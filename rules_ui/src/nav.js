@@ -67,9 +67,7 @@ export const NAV = [
     label: 'Admin',
     items: [
       {
-        id: 'import', title: 'Bulk import', icon: UploadFile,
-        blurb: 'Create products and links from a CSV and publish them in one go.',
-        planned: ['CSV template and column mapping', 'Dry run with the same publish checks', 'Scale testing with large catalogues'],
+        id: 'import', title: 'Bulk import', icon: UploadFile, live: true, kbd: 'G I',
       },
       {
         id: 'standards', title: 'Standards checks', icon: IdCard,

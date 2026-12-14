@@ -5,11 +5,13 @@ header and the service trusts it. Roles/tenant isolation are enforced as if that
 """
 from __future__ import annotations
 
+import json
 import os
 
-from flask import Flask, jsonify, request
+from flask import Flask, Response, jsonify, request
 
 import engine
+import importer
 import publisher
 import service
 from graph import LANGUAGES, MARKETS
@@ -22,6 +24,7 @@ STRICT = os.environ.get('STRICT_SINGLE_ANSWER', '1') == '1'
 
 def create_app(store: Store | None = None, client: publisher.DataEntryClient | None = None) -> Flask:
     app = Flask(__name__)
+    app.config['MAX_CONTENT_LENGTH'] = 70 * 1024 * 1024  # CSV + images ZIP
     store = store or Store()
     client = client or publisher.DataEntryClient()
 
@@ -138,11 +141,56 @@ def create_app(store: Store | None = None, client: publisher.DataEntryClient | N
 
     @app.patch(PREFIX + '/tenants/<tid>/scopes/<sid>')
     def update_scope(tid, sid):
-        load(tid, sid, write=True)
+        by_id = load(tid, sid, write=True)
         body = request.get_json(force=True)
         rules = service.validate_rules(body['rules']) if 'rules' in body else None
-        store.update_scope(tid, sid, name=body.get('name'), rules=rules)
+        settings = None
+        if 'settings' in body:
+            kind = by_id[sid]['kind']
+            settings = service.validate_settings(kind, body['settings'])
+            if kind == 'sku':  # keep what the form does not edit, e.g. the stored image name
+                settings = {**{k: v for k, v in by_id[sid]['settings'].items() if k not in body['settings']}, **settings}
+        store.update_scope(tid, sid, name=body.get('name'), rules=rules, settings=settings)
         return jsonify(store.get_scope(tid, sid))
+
+    @app.get(PREFIX + '/tenants/<tid>/scopes/<sid>/image')
+    def product_image(tid, sid):
+        load(tid, sid)
+        img = store.get_image(tid, sid)
+        if not img:
+            return fail(404, 'no image')
+        return Response(img['data'], mimetype=img['mime'], headers={'Cache-Control': 'private, max-age=300',
+                                                                     'X-Content-Type-Options': 'nosniff'})
+
+    @app.post(PREFIX + '/tenants/<tid>/import')
+    def import_products(tid):
+        """multipart: `csv` (required), `images` (ZIP, optional), `domains` (JSON {brand name: domain}),
+        `create_brands` ('1'), `apply` ('1'; otherwise a dry run)."""
+        by_id = load(tid)
+        admin = any(m['role'] == 'corporate_admin' for m in store.memberships(current_user()) if m['tenant_id'] == tid)
+
+        def can_write(brand_id):
+            try:
+                authorise(tid, brand_id, True, by_id)
+                return True
+            except Denied:
+                return False
+
+        if not admin and not any(m['role'] == 'brand_manager' for m in store.memberships(current_user())
+                                 if m['tenant_id'] == tid):
+            raise Denied(403, 'your role is read-only here')
+        if 'csv' not in request.files:
+            raise service.ValidationError('attach the products CSV as `csv`')
+        try:
+            domains = json.loads(request.form.get('domains') or '{}')
+            result = importer.run(
+                store, tid, by_id, request.files['csv'].read(),
+                request.files['images'].read() if 'images' in request.files else None,
+                domains if isinstance(domains, dict) else {}, request.form.get('create_brands') == '1',
+                can_write, admin, request.form.get('apply') == '1')
+        except importer.ImportError_ as e:
+            raise service.ValidationError(str(e))
+        return jsonify(result)
 
     @app.delete(PREFIX + '/tenants/<tid>/scopes/<sid>')
     def delete_scope(tid, sid):

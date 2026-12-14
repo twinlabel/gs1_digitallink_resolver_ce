@@ -18,6 +18,28 @@ async function call(method, path, body) {
   return { status: res.status, data };
 }
 
+// Multipart upload (the product import). The hosted preview has no backend, so it stays read-only.
+async function upload(path, form) {
+  if (import.meta.env.VITE_PREVIEW) throw new Error('This hosted preview is read-only. Run the full stack to import.');
+  const res = await fetch('/rules-api' + path, { method: 'POST', headers: { 'X-User': user }, body: form });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error((data && data.error) || res.statusText);
+  return data;
+}
+
+// Product images need the X-User header, so they are fetched as blobs rather than used as <img src>.
+const imageCache = new Map();
+export async function productImageUrl(tid, sid) {
+  if (import.meta.env.VITE_PREVIEW) return null;
+  const key = `${user}|${sid}`;
+  if (!imageCache.has(key)) {
+    imageCache.set(key, fetch(`/rules-api/tenants/${tid}/scopes/${sid}/image`, { headers: { 'X-User': user } })
+      .then((r) => (r.ok ? r.blob() : null)).then((b) => (b ? URL.createObjectURL(b) : null)).catch(() => null));
+  }
+  return imageCache.get(key);
+}
+export const forgetProductImages = () => imageCache.clear();
+
 const t = (tid) => `/tenants/${tid}`;
 export const api = {
   me: () => call('GET', '/me').then((r) => r.data),
@@ -27,6 +49,8 @@ export const api = {
   createScope: (tid, body) => call('POST', `${t(tid)}/scopes`, body).then((r) => r.data),
   deleteScope: (tid, sid) => call('DELETE', `${t(tid)}/scopes/${sid}`),
   setRules: (tid, sid, rules) => call('PATCH', `${t(tid)}/scopes/${sid}`, { rules }).then((r) => r.data),
+  setSettings: (tid, sid, settings) => call('PATCH', `${t(tid)}/scopes/${sid}`, { settings }).then((r) => r.data),
+  importProducts: (tid, form) => upload(`${t(tid)}/import`, form),
   putLink: (tid, sid, link, id) =>
     call('PUT', `${t(tid)}/scopes/${sid}/links${id ? `?id=${id}` : ''}`, link).then((r) => r.data),
   deleteLink: (tid, sid, lid) => call('DELETE', `${t(tid)}/scopes/${sid}/links/${lid}`),

@@ -20,6 +20,7 @@ DEMO_GTIN_FULL = gtin14('0735000000005')
 def seed(store: Store):
     if store.memberships('admin@nordicfoods.example'):
         seed_bakery(store)  # databases seeded by an earlier version still get the newer demo products
+        seed_retail(store)
         return
     t = store.create_tenant('Nordic Foods Group', 'nordic')
     store.update_scope('nordic', 'nordic', rules={
@@ -50,7 +51,19 @@ def seed(store: Store):
     seed_bakery(store)
     store.create_tenant('Other Corp', 'other')
     store.add_member('admin@othercorp.example', 'other', 'corporate_admin')
+    seed_retail(store)
     return t
+
+
+def seed_retail(store: Store):
+    """An empty tenant to try Bulk import on (products01.csv + product_images.zip)."""
+    if store.memberships('admin@retail.example'):
+        return
+    store.create_tenant('Retail Test Group', 'retail')
+    store.update_scope('retail', 'retail', rules={
+        'defaultLinktype': 'gs1:pip', 'fallbackLanguage': 'en',
+        'finalFallback': {'href': 'https://example.com/products', 'title': 'All products'}})
+    store.add_member('admin@retail.example', 'retail', 'corporate_admin')
 
 
 def seed_bakery(store: Store):
