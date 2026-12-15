@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 
 import engine
+import qr
 import graph as graphmod
 from link_types import LINKTYPE_IDS
 
@@ -67,10 +68,21 @@ def normalise_domain(value: str | None) -> str | None:
 
 
 def validate_settings(kind: str, settings: dict) -> dict:
-    """Brand: the brand's own resolver domain. Product (SKU): descriptive data from imports."""
+    """Brand: the brand's own resolver domain. Product (SKU): descriptive data from imports.
+    Corporation and brand may also hold a QR code guideline (`qr`)."""
+    out = {}
+    if 'qr' in settings:
+        try:
+            if settings['qr'] is not None:
+                out['qr'] = qr.validate_qr_settings(kind, settings['qr'])
+        except qr.QrError as e:
+            raise ValidationError(str(e)) from e
+        settings = {k: v for k, v in settings.items() if k != 'qr'}
+    if kind == 'tenant' and not settings:
+        return out
     if kind == 'brand':
         domain = normalise_domain(settings.get('domain'))
-        return {'domain': domain} if domain else {}
+        return {**out, **({'domain': domain} if domain else {})}
     if kind == 'sku':
         out = {k: str(settings[k]).strip()[:2000] for k in PRODUCT_FIELDS if settings.get(k) not in (None, '')}
         origin = out.get('country_of_origin')
@@ -81,7 +93,7 @@ def validate_settings(kind: str, settings: dict) -> dict:
         return out
     if settings:
         raise ValidationError(f'a {kind} has no settings')
-    return {}
+    return out
 
 
 def digital_link(by_id: dict, scope_id: str) -> str | None:
