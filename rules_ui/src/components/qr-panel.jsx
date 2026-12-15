@@ -62,6 +62,19 @@ export function StyleEditor({ style, onChange, disabled }) {
       <Colour label="Code colour" value={s.fg} onChange={set('fg')} disabled={disabled} />
       <Colour label="Background" value={s.bg} onChange={set('bg')} disabled={disabled} />
       {s.frame === 'circle' && <Colour label="Circle colour" value={s.frameColor} onChange={set('frameColor')} disabled={disabled} />}
+      {s.frame === 'circle' && (
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Border width ({s.frameWidth})</Label>
+          <input type="range" min={1} max={8} step={1} value={s.frameWidth} disabled={disabled}
+            onChange={(e) => onChange({ ...s, frameWidth: Number(e.target.value) })} className="h-8 w-full accent-[var(--ring)]" />
+        </div>
+      )}
+      {s.frame === 'circle' && (
+        <label className="flex items-center gap-2 self-end pb-1.5 text-xs text-muted-foreground">
+          <input type="checkbox" checked={!!s.pattern} disabled={disabled} onChange={(e) => onChange({ ...s, pattern: e.target.checked })} />
+          Fill with the dot style
+        </label>
+      )}
       <Pick label="Error correction" value={s.ec} options={OPTIONS.ec} onChange={set('ec')} disabled={disabled} />
     </div>
   );
@@ -90,7 +103,7 @@ export function QrPanel({ view }) {
 
   const name = safeFileName(`gs1-${link.split('/01/')[1]?.replace(/\//g, '-') || view.scope.name}`);
   const blocked = hasError(problems) || !ready;
-  const mm = ready ? moduleMm(Number(sizeMm) || 0, ready.count, style.frame) : 0;
+  const mm = ready ? moduleMm(Number(sizeMm) || 0, ready.count, style.frame, { width: Number(style.frameWidth), pattern: style.pattern }) : 0;
 
   const run = async (fn) => {
     setBusy(true);

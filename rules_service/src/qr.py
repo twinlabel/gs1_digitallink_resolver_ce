@@ -14,10 +14,11 @@ CORNER_SQUARES = ('extra-rounded', 'dot', 'square')
 CORNER_DOTS = ('dot', 'square')
 LEVELS = ('M', 'Q', 'H')  # GS1 recommends medium or higher; L is not offered
 FRAMES = ('none', 'circle')
+FRAME_WIDTH = (1, 8)  # in code modules
 MIN_CONTRAST = 4.5
 
 DEFAULT_STYLE = {'dots': 'rounded', 'cornersSquare': 'extra-rounded', 'cornersDot': 'dot', 'fg': '#0B0B2E',
-                 'bg': '#FFFFFF', 'ec': 'M', 'frame': 'circle', 'frameColor': '#0000B5'}
+                 'bg': '#FFFFFF', 'ec': 'M', 'frame': 'circle', 'frameColor': '#0000B5', 'frameWidth': 2, 'pattern': False}
 
 
 class QrError(ValueError):
@@ -44,6 +45,10 @@ def validate_style(style: dict) -> dict:
                          ('ec', LEVELS), ('frame', FRAMES)):
         if out[key] not in allowed:
             raise QrError(f"{key} must be one of: {', '.join(allowed)}")
+    width = out['frameWidth']
+    if isinstance(width, bool) or not isinstance(width, int) or not FRAME_WIDTH[0] <= width <= FRAME_WIDTH[1]:
+        raise QrError(f'frameWidth must be a whole number from {FRAME_WIDTH[0]} to {FRAME_WIDTH[1]}')
+    out['pattern'] = bool(out['pattern'])
     for key in ('fg', 'bg', 'frameColor'):
         if not isinstance(out[key], str) or not HEX_RE.match(out[key]):
             raise QrError(f'{key} must be a colour such as #0B0B2E')
