@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test src/layout.test.mjs src/completeness.test.mjs src/gs1.test.mjs",
+    "test": "node --test src/layout.test.mjs src/completeness.test.mjs src/gs1.test.mjs src/qr.test.mjs",
     "preview:assets": "mkdir -p public/preview/pyodide && cp node_modules/pyodide/pyodide.mjs node_modules/pyodide/pyodide.asm.js node_modules/pyodide/pyodide.asm.wasm node_modules/pyodide/python_stdlib.zip node_modules/pyodide/pyodide-lock.json public/preview/pyodide/"
   },
   "dependencies": {
@@ -20,8 +20,10 @@
     "cmdk": "^1.1.1",
     "country-flag-icons": "^1.6.20",
     "d3-geo": "^3.1.2",
+    "jspdf": "^4.2.1",
     "lucide-react": "^1.91.0",
     "next-themes": "^0.4.6",
+    "qr-code-styling": "^1.9.2",
     "radix-ui": "^1.8.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

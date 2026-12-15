@@ -110,3 +110,6 @@ Also open from the brief: editing directly on graph nodes (today edits use the s
 
 ## Editing in the graph
 Nodes can be edited in place (link, language, market, default link type). Changes are validated live by a dry-run of the publish checks (`POST .../scopes/<sid>/edit`) and saved only if valid. See README.rules.md.
+
+## QR codes
+Per-product GS1 Digital Link QR codes (qr-code-styling, rounded dots in a circle by default), corporate and brand style guidelines (`settings.qr`, validated against GS1-style readability rules in `qr.py` / `lib/qr.js`), exports to SVG, PNG and printable PDF, and a brand overview page. Serialised codes are planned. See README.rules.md.

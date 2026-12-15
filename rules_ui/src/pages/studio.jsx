@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useSidebar } from '@/components/ui/sidebar';
 import { Pill } from '@/components/ui-bits.jsx';
+import { QrPanel } from '@/components/qr-panel.jsx';
 import GraphView from '@/components/graph-view.jsx';
 import { ScopeTree } from '@/components/scope-tree.jsx';
 import { SimulatorPanel } from '@/components/simulator-panel.jsx';
@@ -132,15 +133,21 @@ export function StudioPage({ page, arg, go }) {
 
       {!showGuide && <aside className="hidden w-[24rem] shrink-0 flex-col border-l bg-card/50 md:flex">
         <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-0">
-          <TabsList className="m-3 grid grid-cols-3">
+          <TabsList className="m-3 grid grid-cols-4">
             <TabsTrigger value="test">Test a scan</TabsTrigger>
             <TabsTrigger value="rules">Rules</TabsTrigger>
             <TabsTrigger value="publish">Publish</TabsTrigger>
+            <TabsTrigger value="qr">QR</TabsTrigger>
           </TabsList>
           <div className="min-h-0 flex-1 overflow-auto px-4 pb-6">
             <TabsContent value="test"><SimulatorPanel tid={ws.tid} sid={sid} onResult={setHighlight} meta={ws.meta} /></TabsContent>
             <TabsContent value="rules">
               <EditorPanel tid={ws.tid} view={view} selectedLink={selectedLink} canEdit={edit} reload={ws.refresh} meta={ws.meta} />
+            </TabsContent>
+            <TabsContent value="qr">
+              {node.kind === 'sku' || node.kind === 'qualifier'
+                ? <QrPanel key={sid} view={view} />
+                : <p className="text-sm text-muted-foreground">Select a product, batch or serial to make its QR code, or open the <button className="underline" onClick={() => go('qrcodes', sid)}>QR codes page</button> for all products of a brand.</p>}
             </TabsContent>
             <TabsContent value="publish"><PublishPanel tid={ws.tid} view={view} node={node} canEdit={edit} /></TabsContent>
           </div>

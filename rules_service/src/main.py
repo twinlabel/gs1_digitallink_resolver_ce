@@ -158,7 +158,7 @@ def create_app(store: Store | None = None, client: publisher.DataEntryClient | N
             owner = store.domain_owner(settings['domain']) if settings.get('domain') else None
             if owner and owner['id'] != sid:
                 raise service.ValidationError('that resolver domain already belongs to another brand')
-            if kind == 'sku':  # keep what the form does not edit, e.g. the stored image name
+            if kind in ('sku', 'brand', 'tenant'):  # keep what the form does not edit, e.g. image name, QR guideline
                 settings = {**{k: v for k, v in by_id[sid]['settings'].items() if k not in body['settings']}, **settings}
         store.update_scope(tid, sid, name=body.get('name'), rules=rules, settings=settings)
         return jsonify(store.get_scope(tid, sid))

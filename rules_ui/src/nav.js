@@ -1,6 +1,6 @@
 import {
   Dashboard, Slideshow, Smartphone, Rocket, ShoppingBag, Bookmark, Translation, Target, User,
-  World, Approved, Clipboard, UploadFile, AlertTriangle, IdCard, Settings,
+  World, Approved, Appstore, Clipboard, UploadFile, AlertTriangle, IdCard, Settings,
 } from '@duo-icons/react';
 
 // `live` pages are built; the rest render a placeholder that says what is planned.
@@ -13,6 +13,7 @@ export const NAV = [
       { id: 'studio', title: 'Rule graph', icon: Slideshow, live: true, kbd: 'G R' },
       { id: 'simulator', title: 'Scan simulator', icon: Smartphone, live: true, kbd: 'G S' },
       { id: 'livemap', title: 'Live scan map', icon: World, live: true, kbd: 'G M' },
+      { id: 'qrcodes', title: 'QR codes', icon: Appstore, live: true, kbd: 'G Q' },
       { id: 'publishing', title: 'Publishing', icon: Rocket, live: true, kbd: 'G P' },
     ],
   },

@@ -13,6 +13,7 @@ import { ProductsPage } from '@/pages/products.jsx';
 import { PublishingPage } from '@/pages/publishing.jsx';
 import { LiveMapPage, LiveMapScreen } from '@/pages/livemap.jsx';
 import { ImportPage } from '@/pages/import.jsx';
+import { QrCodesPage } from '@/pages/qrcodes.jsx';
 import { ChecksPage } from '@/pages/checks.jsx';
 import { WorkspaceProvider, useWorkspace } from '@/lib/workspace.jsx';
 import { useRoute } from '@/lib/router.js';
@@ -57,6 +58,7 @@ function Shell() {
   else if (route.page === 'publishing') body = <PublishingPage go={go} />;
   else if (route.page === 'livemap') body = <LiveMapPage go={go} />;
   else if (route.page === 'import') body = <ImportPage go={go} />;
+  else if (route.page === 'qrcodes') body = <QrCodesPage go={go} arg={route.arg} />;
   else if (route.page === 'checks') body = <ChecksPage go={go} />;
 
   return (
