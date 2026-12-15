@@ -17,7 +17,7 @@ class QrStyleTests(unittest.TestCase):
 
     def test_rejects_light_on_dark_low_contrast_and_unknown_values(self):
         for bad in ({'fg': '#FFFFFF', 'bg': '#000000'}, {'fg': '#999999', 'bg': '#FFFFFF'},
-                    {'dots': 'star'}, {'ec': 'L'}, {'fg': 'red'}):
+                    {'dots': 'star'}, {'frameWidth': 0}, {'frameWidth': 9}, {'frameWidth': 2.5}, {'ec': 'L'}, {'fg': 'red'}):
             with self.assertRaises(qr.QrError, msg=bad):
                 qr.validate_style(bad)
 

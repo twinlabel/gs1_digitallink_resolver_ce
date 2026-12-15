@@ -4,7 +4,7 @@
 // Always check a printed code with a scanner or barcode verifier before production.
 export const DEFAULT_STYLE = {
   dots: 'rounded', cornersSquare: 'extra-rounded', cornersDot: 'dot', fg: '#0B0B2E', bg: '#FFFFFF',
-  ec: 'M', frame: 'circle', frameColor: '#0000B5',
+  ec: 'M', frame: 'circle', frameColor: '#0000B5', frameWidth: 2, pattern: false,
 };
 
 export const OPTIONS = {
@@ -45,21 +45,54 @@ export function styleProblems(style) {
 export const hasError = (problems) => problems.some((p) => p.level === 'error');
 
 // Geometry in module units. The code is surrounded by a quiet zone of background colour; with a circle, the
-// circle must enclose the whole quiet-zone square so the corners of the quiet zone stay empty.
-export function frameGeometry(count, frame) {
+// circle must enclose the whole quiet-zone square so the corners of the quiet zone stay empty. With the pattern
+// on, extra room is left between the quiet zone and the circle for decorative modules.
+export function frameGeometry(count, frame, { width = 2, pattern = false } = {}) {
   const quiet = QUIET_MODULES;
   const side = count + 2 * quiet;
   if (frame !== 'circle') return { size: side, codeOffset: quiet, circle: null };
-  const ring = Math.max(2, Math.round(count * 0.08));
-  const r = (side * Math.SQRT2) / 2;
+  const ring = Math.min(8, Math.max(1, width));
+  const pad = pattern ? Math.max(4, Math.round(count * 0.18)) : 0;
+  const r = (side * Math.SQRT2) / 2 + pad;
   const size = 2 * (r + ring);
-  return { size, codeOffset: (size - count) / 2, circle: { cx: size / 2, cy: size / 2, r: r + ring / 2, ring } };
+  return { size, codeOffset: (size - count) / 2, circle: { cx: size / 2, cy: size / 2, r: r + ring / 2, ring }, pad };
+}
+
+// Same shape as the code's dots, so the decoration reads as part of the design.
+function cellShape(dots, x, y, fill) {
+  const c = `fill="${fill}"`;
+  if (dots === 'dots') return `<circle cx="${x + 0.5}" cy="${y + 0.5}" r="0.42" ${c}/>`;
+  const rx = { square: 0, classy: 0.15, 'classy-rounded': 0.3, rounded: 0.3, 'extra-rounded': 0.5 }[dots] ?? 0.3;
+  return `<rect x="${x + 0.04}" y="${y + 0.04}" width="0.92" height="0.92" rx="${rx}" ${c}/>`;
+}
+
+// Fixed pseudo-random fill (about 55%) so the same code always gets the same decoration.
+const keep = (i, j) => { let h = (i * 374761393 + j * 668265263) >>> 0; h = ((h ^ (h >>> 13)) * 1274126177) >>> 0; return ((h ^ (h >>> 16)) % 100) < 55; };
+
+// Modules between the quiet zone and the inside edge of the circle.
+export function patternCells(count, g) {
+  const quiet = QUIET_MODULES;
+  const innerR = g.circle.r - g.circle.ring / 2 - 0.3;
+  const cells = [];
+  const span = Math.ceil(g.size);
+  for (let i = -span; i < span + count; i += 1) {
+    for (let j = -span; j < span + count; j += 1) {
+      const outsideX = i + 1 <= -quiet || i >= count + quiet;
+      const outsideY = j + 1 <= -quiet || j >= count + quiet;
+      if (!outsideX && !outsideY) continue;
+      const x = g.codeOffset + i; const y = g.codeOffset + j;
+      const fx = Math.max(Math.abs(x - g.circle.cx), Math.abs(x + 1 - g.circle.cx));
+      const fy = Math.max(Math.abs(y - g.circle.cy), Math.abs(y + 1 - g.circle.cy));
+      if (Math.hypot(fx, fy) <= innerR && keep(i, j)) cells.push([x, y]);
+    }
+  }
+  return cells;
 }
 
 // Wraps the SVG drawn by qr-code-styling (code only, no margin) in the quiet zone and optional circle.
 export function composeSvg(innerSvg, count, style) {
   const s = { ...DEFAULT_STYLE, ...style };
-  const g = frameGeometry(count, s.frame);
+  const g = frameGeometry(count, s.frame, { width: Number(s.frameWidth), pattern: s.pattern });
   const inner = innerSvg.replace(/<\?xml[^>]*\?>/, '').replace(/<svg\b([^>]*)>/, (m, attrs) => {
     const kept = attrs.replace(/\s(width|height|x|y)="[^"]*"/g, '');
     return `<svg${kept} x="${g.codeOffset}" y="${g.codeOffset}" width="${count}" height="${count}">`;
@@ -67,13 +100,15 @@ export function composeSvg(innerSvg, count, style) {
   const back = g.circle
     ? `<circle cx="${g.circle.cx}" cy="${g.circle.cy}" r="${g.circle.r}" fill="${s.bg}" stroke="${s.frameColor}" stroke-width="${g.circle.ring}"/>`
     : `<rect width="${g.size}" height="${g.size}" fill="${s.bg}"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${g.size} ${g.size}" width="${g.size * 10}" height="${g.size * 10}">${back}${inner}</svg>`;
+  const deco = g.circle && s.pattern
+    ? `<g>${patternCells(count, g).map(([x, y]) => cellShape(s.dots, x, y, s.frameColor)).join('')}</g>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${g.size} ${g.size}" width="${g.size * 10}" height="${g.size * 10}">${back}${deco}${inner}</svg>`;
 }
 
 // Printed width of one module, for the "too small to scan" hint.
-export function moduleMm(sizeMm, count, frame) {
-  const g = frameGeometry(count, frame);
-  return (sizeMm * 1) / g.size;
+export function moduleMm(sizeMm, count, frame, opts) {
+  const g = frameGeometry(count, frame, opts);
+  return sizeMm / g.size;
 }
 
 // Corporate guideline wins when enforced; otherwise the brand's, then the corporate default.
