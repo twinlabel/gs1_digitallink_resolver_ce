@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Rocket } from '@duo-icons/react';
+import { Rocket } from '@/components/icons.jsx';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { publishBatch } from '@/lib/publish.js';

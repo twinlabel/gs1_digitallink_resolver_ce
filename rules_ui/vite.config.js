@@ -7,5 +7,5 @@ export default defineConfig({
   base: process.env.VITE_BASE || '/',
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
-  server: { proxy: { '/rules-api': 'http://localhost:5000' } },
+  server: { proxy: { '/rules-api': process.env.RULES_API || 'http://localhost:8090' } },
 });

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Box, CheckCircle, Rocket, ShoppingBag, Smartphone } from '@duo-icons/react';
-import { ArrowRight } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Box, CheckCircle, Rocket, ShoppingBag, Smartphone } from '@/components/icons.jsx';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ThemeProvider } from 'next-themes';
+import { IconContext } from '@phosphor-icons/react';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
@@ -78,13 +79,15 @@ function Shell() {
 
 export default function App() {
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <ThemeProvider attribute="class" defaultTheme="light" disableTransitionOnChange>
+      <IconContext.Provider value={{ weight: 'duotone' }}>
       <TooltipProvider delayDuration={150}>
         <WorkspaceProvider>
           <Shell />
         </WorkspaceProvider>
         <Toaster richColors position="bottom-right" />
       </TooltipProvider>
+      </IconContext.Provider>
     </ThemeProvider>
   );
 }

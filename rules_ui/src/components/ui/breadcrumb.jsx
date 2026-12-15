@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { ChevronRight, MoreHorizontal } from "lucide-react";
+import { ChevronRight, MoreHorizontal } from '@/components/icons.jsx';
 import { Slot } from "radix-ui";
 function Breadcrumb({ ...props }) {
   return <nav aria-label="breadcrumb" data-slot="breadcrumb" {...props} />;

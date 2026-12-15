@@ -1,6 +1,6 @@
 "use client";
 import { cn } from "@/lib/utils";
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from '@/components/icons.jsx';
 import { Select as SelectPrimitive } from "radix-ui";
 function Select({
   ...props

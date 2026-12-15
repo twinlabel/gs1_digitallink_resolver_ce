@@ -1,6 +1,6 @@
 "use client";
 import { cn } from "@/lib/utils";
-import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon, CircleIcon } from '@/components/icons.jsx';
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 function DropdownMenu({
   ...props

@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Eye, EyeOff, FilePlus2, Pencil, RotateCcw, Trash2, TriangleAlert } from 'lucide-react';
+import { Eye, EyeOff, FilePlus2, Pencil, RotateCcw, Trash2, TriangleAlert } from '@/components/icons.jsx';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Pill } from '@/components/ui-bits.jsx';
 import { cn } from '@/lib/utils';
 import { api } from '@/api.js';
@@ -83,19 +83,21 @@ export function EditorPanel({ tid, view, selectedLink, canEdit, reload, meta }) 
   const [pendingDefault, setPendingDefault] = useState('');
   const [builder, setBuilder] = useState(null); // link type whose template page is being built
   const [showPreview, setShowPreview] = useState(false);
+  const [sub, setSub] = useState('rules');
   const { effective, scope, ownRules } = view;
   const rule = (k) => effective.rules[k];
 
   const startEdit = (l) => {
     setLink({ linktype: l.linktype, href: l.href, title: l.title, language: l.language || '', market: l.market || '' });
     setLinkId(l.inherited ? null : l.id); // editing an inherited link creates this level's override
+    setSub('links');
   };
   useEffect(() => {
     const l = selectedLink && effective.links.find((x) => x.id === selectedLink);
     if (l) startEdit(l);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLink]);
-  useEffect(() => { setLink(EMPTY); setLinkId(null); setPendingDefault(''); setShowPreview(false); }, [scope.id]);
+  useEffect(() => { setLink(EMPTY); setLinkId(null); setPendingDefault(''); setShowPreview(false); setSub('rules'); }, [scope.id]);
 
   const guard = async (fn, ok) => {
     try { await fn(); ok && toast.success(ok); reload(); } catch (e) { toast.error(e.message); }
@@ -119,18 +121,25 @@ export function EditorPanel({ tid, view, selectedLink, canEdit, reload, meta }) 
   };
   const set = (k) => (e) => setLink((l) => ({ ...l, [k]: e.target.value }));
   const ff = rule('finalFallback');
+  const hasDetails = scope.kind !== 'tenant';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {!canEdit && <div className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">You can view this level but not change it with your role.</div>}
-      <DetailsSection tid={tid} view={view} canEdit={canEdit} reload={reload} />
-      {scope.kind !== 'tenant' && <Separator />}
-      <section className="space-y-2.5">
+      <Tabs value={sub} onValueChange={setSub} className="gap-5">
+      <TabsList className={cn('grid w-full', hasDetails ? 'grid-cols-3' : 'grid-cols-2')}>
+        {hasDetails && <TabsTrigger value="details">Details</TabsTrigger>}
+        <TabsTrigger value="rules">Rules</TabsTrigger>
+        <TabsTrigger value="links">Links <span className="text-xs text-muted-foreground">{effective.links.length}</span></TabsTrigger>
+      </TabsList>
+      {hasDetails && <TabsContent value="details"><DetailsSection tid={tid} view={view} canEdit={canEdit} reload={reload} /></TabsContent>}
+      <TabsContent value="rules">
+      <section className="space-y-3">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Rules</h3>
         <DefaultTypeField item={rule('defaultLinktype')} value={rule('defaultLinktype')?.value || ''} meta={meta}
           disabled={!canEdit} missing={pendingDefault} onPick={pickDefault}
           onClear={() => { setPendingDefault(''); clearRule('defaultLinktype'); }}
-          onAdd={() => { setLink({ ...EMPTY, linktype: pendingDefault }); setLinkId(null); }}
+          onAdd={() => { setLink({ ...EMPTY, linktype: pendingDefault }); setLinkId(null); setSub('links'); }}
           onCreatePage={() => setBuilder(pendingDefault)} />
         <RuleField label="Fallback language" item={rule('fallbackLanguage')} value={rule('fallbackLanguage')?.value || ''}
           disabled={!canEdit} placeholder="en" hint="Used when no link matches the visitor's language."
@@ -140,9 +149,10 @@ export function EditorPanel({ tid, view, selectedLink, canEdit, reload, meta }) 
           onSave={(v) => saveRule({ finalFallback: { href: v, title: ff?.value.title || 'Fallback' } })} onClear={() => clearRule('finalFallback')} />
         <p className="text-xs text-muted-foreground">Narrowing order is fixed: Media type → Language → Market.</p>
       </section>
+      </TabsContent>
 
-      <Separator />
-      <section className="space-y-2.5">
+      <TabsContent value="links" className="space-y-7">
+      <section className="space-y-3">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Links ({effective.links.length})</h3>
         {effective.links.length === 0 && <p className="text-sm text-muted-foreground">No links yet. Add one below.</p>}
         {effective.links.map((l) => (
@@ -174,8 +184,7 @@ export function EditorPanel({ tid, view, selectedLink, canEdit, reload, meta }) 
 
       {canEdit && (
         <>
-          <Separator />
-          <section className="space-y-3">
+          <section className="space-y-4 rounded-3xl bg-muted/50 p-5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{linkId ? 'Edit link' : 'Add or override a link'}</h3>
             <div className="grid grid-cols-2 gap-2.5">
               <div className="space-y-1.5"><Label className="text-xs text-muted-foreground">Link type</Label><LinkTypeSelect value={link.linktype} meta={meta} onChange={(v) => setLink((l) => ({ ...l, linktype: v }))} /></div>
@@ -217,6 +226,8 @@ export function EditorPanel({ tid, view, selectedLink, canEdit, reload, meta }) 
           </section>
         </>
       )}
+      </TabsContent>
+      </Tabs>
       {builder && (
         <PageBuilder open tid={tid} scope={scope} settings={view.settings} linktype={builder} meta={meta}
           onOpenChange={(o) => !o && setBuilder(null)}

@@ -1,11 +1,5 @@
 "use client";
-import {
-  CircleCheckIcon,
-  InfoIcon,
-  Loader2Icon,
-  OctagonXIcon,
-  TriangleAlertIcon
-} from "lucide-react";
+import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon } from '@/components/icons.jsx';
 import { useTheme } from "next-themes";
 import { Toaster as Sonner } from "sonner";
 const Toaster = ({ ...props }) => {

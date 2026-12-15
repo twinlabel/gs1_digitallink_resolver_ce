@@ -1,6 +1,5 @@
 import React from 'react';
-import { Compass, Moon2, Sun, User } from '@duo-icons/react';
-import { ChevronsUpDown, LogOut } from 'lucide-react';
+import { ChevronsUpDown, Compass, LogOut, Moon2, Sun, User } from '@/components/icons.jsx';
 import { useTheme } from 'next-themes';
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,

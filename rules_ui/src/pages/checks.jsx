@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle } from '@duo-icons/react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, CheckCircle } from '@/components/icons.jsx';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';

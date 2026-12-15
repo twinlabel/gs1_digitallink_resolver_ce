@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { Rocket } from '@duo-icons/react';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Rocket } from '@/components/icons.jsx';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Pill, SeverityPill, StatePill } from '@/components/ui-bits.jsx';

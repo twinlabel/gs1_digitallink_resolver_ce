@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ShoppingBag } from '@duo-icons/react';
+import { ShoppingBag } from '@/components/icons.jsx';
 import { productImageUrl } from '@/api.js';
 import { cn } from '@/lib/utils';
 

@@ -1,6 +1,5 @@
 import React from 'react';
-import { Moon2, Sun } from '@duo-icons/react';
-import { Search } from 'lucide-react';
+import { Moon2, Search, Sun } from '@/components/icons.jsx';
 import { useTheme } from 'next-themes';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Moon2, ShoppingBag, Sun } from '@duo-icons/react';
+import { Moon2, ShoppingBag, Sun } from '@/components/icons.jsx';
 import { useTheme } from 'next-themes';
 import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut,

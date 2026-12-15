@@ -1,6 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { UploadFile } from '@duo-icons/react';
-import { CheckCircle2, Download, FileArchive, FileSpreadsheet, Loader2, Wand2 } from 'lucide-react';
+import { CheckCircle2, Download, FileArchive, FileSpreadsheet, Loader2, UploadFile, Wand2 } from '@/components/icons.jsx';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';

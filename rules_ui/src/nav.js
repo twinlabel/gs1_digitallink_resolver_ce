@@ -1,7 +1,4 @@
-import {
-  Dashboard, Slideshow, Smartphone, Rocket, ShoppingBag, Bookmark, Translation, Target, User,
-  World, Approved, Appstore, Clipboard, UploadFile, AlertTriangle, IdCard, Settings,
-} from '@duo-icons/react';
+import { Approved, Appstore, Catalogue, Checks, Clipboard, Dashboard, Fallback, IdCard, LinkTypes, Members, Rocket, Settings, Slideshow, Smartphone, Translation, UploadFile, World } from '@/components/icons.jsx';
 
 // `live` pages are built; the rest render a placeholder that says what is planned.
 // Every planned item carries the brief's "TODO (coming)" so it is easy to grep for.
@@ -20,15 +17,15 @@ export const NAV = [
   {
     label: 'Catalogue',
     items: [
-      { id: 'products', title: 'Brands & products', icon: ShoppingBag, live: true, kbd: 'G B' },
-      { id: 'checks', title: 'Checks', icon: AlertTriangle, live: true, kbd: 'G C' },
+      { id: 'products', title: 'Brands & products', icon: Catalogue, live: true, kbd: 'G B' },
+      { id: 'checks', title: 'Checks', icon: Checks, live: true, kbd: 'G C' },
     ],
   },
   {
     label: 'Rule library',
     items: [
       {
-        id: 'linktypes', title: 'Default link types', icon: Bookmark,
+        id: 'linktypes', title: 'Default link types', icon: LinkTypes,
         blurb: 'Set the default link type once per corporation, brand or product and let everything below inherit it.',
         planned: ['Corporate default link type with per-brand overrides', 'Pick from the GS1 Web Vocabulary link types', 'See every product that inherits or overrides a default'],
       },
@@ -38,7 +35,7 @@ export const NAV = [
         planned: ['Allowed language and market lists per brand', 'Fallback language per brand', 'Coverage matrix: which products lack a language or market'],
       },
       {
-        id: 'fallbacks', title: 'Final fallbacks', icon: Target,
+        id: 'fallbacks', title: 'Final fallbacks', icon: Fallback,
         blurb: 'Decide what is served when nothing matches, per corporation, brand or product.',
         planned: ['Fallback link library with inheritance', 'Find products that would end on a choice list', 'One-click fix for the "no fallback" check'],
       },
@@ -48,7 +45,7 @@ export const NAV = [
     label: 'Governance',
     items: [
       {
-        id: 'members', title: 'Members & roles', icon: User,
+        id: 'members', title: 'Members & roles', icon: Members,
         blurb: 'Manage who is corporate admin, brand manager or viewer, per tenant and per brand.',
         planned: ['Invite and remove members', 'Role per tenant and per brand', 'Tenant isolation report'],
       },

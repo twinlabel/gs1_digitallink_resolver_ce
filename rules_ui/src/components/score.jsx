@@ -1,6 +1,5 @@
 import React from 'react';
-import { Book, Box, Cake, Certificate, Clipboard, Message, ShoppingBag } from '@duo-icons/react';
-import { Leaf, ShieldCheck } from 'lucide-react';
+import { Book, Box, Cake, Certificate, Clipboard, Leaf, Message, ShieldCheck, ShoppingBag } from '@/components/icons.jsx';
 import { cn } from '@/lib/utils';
 import { scoreTone } from '@/lib/completeness.js';
 

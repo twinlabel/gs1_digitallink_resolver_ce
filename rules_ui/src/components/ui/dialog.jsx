@@ -1,6 +1,6 @@
 "use client";
 import { cn } from "@/lib/utils";
-import { XIcon } from "lucide-react";
+import { XIcon } from '@/components/icons.jsx';
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 function Dialog({

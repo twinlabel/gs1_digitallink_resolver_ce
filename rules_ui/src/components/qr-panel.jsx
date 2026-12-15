@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Download, FileText } from 'lucide-react';
+import { AlertTriangle, Download, FileText } from '@/components/icons.jsx';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

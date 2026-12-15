@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Maximize2, Pause, Play, X } from 'lucide-react';
+import { ArrowLeft, Maximize2, Pause, Play, X } from '@/components/icons.jsx';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';

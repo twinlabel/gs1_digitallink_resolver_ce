@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Check, ChevronLeft, Languages, Plus, Route, Smartphone } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, Languages, Plus, Route, Smartphone } from '@/components/icons.jsx';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

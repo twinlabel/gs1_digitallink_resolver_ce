@@ -1,7 +1,7 @@
 "use client";
 import { Command as CommandPrimitive } from "cmdk";
 import { cn } from "@/lib/utils";
-import { SearchIcon } from "lucide-react";
+import { SearchIcon } from '@/components/icons.jsx';
 import {
   Dialog,
   DialogContent,

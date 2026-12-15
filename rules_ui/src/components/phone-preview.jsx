@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ExternalLink, Globe, ShieldAlert } from 'lucide-react';
+import { ExternalLink, Globe, ShieldAlert } from '@/components/icons.jsx';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { api } from '@/api.js';

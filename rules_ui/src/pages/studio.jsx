@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import { CircleHelp, Sparkles, X } from '@/components/icons.jsx';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useSidebar } from '@/components/ui/sidebar';
 import { Pill } from '@/components/ui-bits.jsx';
 import { QrPanel } from '@/components/qr-panel.jsx';
@@ -75,19 +76,9 @@ export function StudioPage({ page, arg, go }) {
         <ScopeTree selected={sid} onSelect={(id) => go(page, id)} />
       </aside>
 
-      <section className="relative min-w-0 flex-1 bg-background">
-        {showGuide ? (
-          <div className="h-full overflow-auto">
-            <StartHere key={sid} tid={ws.tid} view={view} node={node} canEdit={edit} reload={ws.refresh} meta={ws.meta}
-              onOpenGraph={() => setGuide(false)} onTest={() => { setGuide(false); setTab('test'); }} />
-          </div>
-        ) : (<>
-        <GraphView graph={view.graph} highlight={highlight} selectedLink={selectedLink} scopeId={sid}
-          edit={{ canEdit: edit, tid: ws.tid, ownRules: view.ownRules, reload: ws.refresh }}
-          onSelectLink={(id) => { setSelectedLink(id); setTab('rules'); }} />
-
-        <div className="pointer-events-none absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-col gap-2">
-          <div className="pointer-events-auto rounded-xl border bg-card/90 p-3 shadow-sm backdrop-blur">
+      <section className="flex min-w-0 flex-1 flex-col bg-background">
+        <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b bg-card/70 px-8 py-4 backdrop-blur">
+          <div className="min-w-0">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               {view.breadcrumb.map((b, i) => (
                 <React.Fragment key={b.id}>
@@ -96,50 +87,73 @@ export function StudioPage({ page, arg, go }) {
                 </React.Fragment>
               ))}
             </div>
-            <div className="mt-1 flex items-center gap-2">
-              <h2 className="text-base font-semibold tracking-tight">{node.name}</h2>
+            <div className="mt-1.5 flex items-center gap-3">
+              <h2 className="truncate text-lg font-semibold tracking-tight">{node.name}</h2>
               <Pill tone="info">{KIND[node.kind]}</Pill>
             </div>
-            {score && (
-              <div className="mt-2 flex items-center gap-3 rounded-lg bg-muted/60 p-2">
-                <ScoreRing score={score.score} size={40} stroke={5} />
-                <div className="min-w-0 text-xs">
-                  <div className="font-medium">Completeness</div>
-                  <div className="text-muted-foreground">{score.next ? `Next: ${score.next.label}` : 'Checklist complete'}</div>
-                </div>
-                <Button size="sm" variant="outline" className="ml-auto h-7 px-2 text-xs" onClick={() => setGuide(true)}>
-                  <Sparkles className="size-3.5" /> Guide
-                </Button>
-              </div>
-            )}
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-              <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm border-[1.5px] border-foreground/70 bg-card" /> Set here</span>
-              <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm border-[1.5px] border-dashed border-muted-foreground bg-muted" /> Inherited</span>
-              <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-sm bg-accent ring-2 ring-ring/60" /> Winning path</span>
-            </div>
-            <div className="mt-2 text-[11px] text-muted-foreground">
-              Narrowing order (fixed): <b className="text-foreground">Media type → Language → Market</b>
-            </div>
           </div>
-        </div>
+          {score && (
+            <div className="flex items-center gap-3" title={score.next ? `Next: ${score.next.label}` : 'Checklist complete'}>
+              <ScoreRing score={score.score} size={40} stroke={5} />
+              <div className="hidden text-xs xl:block">
+                <div className="font-medium">Completeness</div>
+                <div className="max-w-48 truncate text-muted-foreground">{score.next ? `Next: ${score.next.label}` : 'Checklist complete'}</div>
+              </div>
+            </div>
+          )}
+          <div className="ml-auto flex items-center gap-3">
+            {score && (
+              <Tabs value={showGuide ? 'guide' : 'graph'} onValueChange={(v) => setGuide(v === 'guide')}>
+                <TabsList>
+                  <TabsTrigger value="graph" className="px-5">Graph</TabsTrigger>
+                  <TabsTrigger value="guide" className="px-5"><Sparkles className="size-3.5" /> Guide</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            )}
+            {!showGuide && highlight.length > 0 && (
+              <Button size="sm" variant="secondary" onClick={() => setHighlight([])}><X className="size-4" /> Clear highlight</Button>
+            )}
+            {!showGuide && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button size="icon-sm" variant="outline" title="Legend" aria-label="Legend"><CircleHelp className="size-4" /></Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-80 space-y-3 rounded-3xl p-5 text-xs text-muted-foreground">
+                  <div className="space-y-2">
+                    <span className="flex items-center gap-2"><span className="h-3 w-5 rounded-sm border-[1.5px] border-foreground/70 bg-card" /> Set here</span>
+                    <span className="flex items-center gap-2"><span className="h-3 w-5 rounded-sm border-[1.5px] border-dashed border-muted-foreground bg-muted" /> Inherited</span>
+                    <span className="flex items-center gap-2"><span className="h-3 w-5 rounded-sm bg-accent ring-2 ring-ring/60" /> Winning path</span>
+                  </div>
+                  <div>Narrowing order (fixed): <b className="text-foreground">Media type → Language → Market</b></div>
+                </PopoverContent>
+              </Popover>
+            )}
+          </div>
+        </header>
 
-        {highlight.length > 0 && (
-          <Button size="sm" variant="secondary" className="absolute top-3 right-3 shadow-sm" onClick={() => setHighlight([])}>
-            <X className="size-4" /> Clear highlight
-          </Button>
-        )}
-        </>)}
+        <div className="relative min-h-0 flex-1">
+          {showGuide ? (
+            <div className="h-full overflow-auto">
+              <StartHere key={sid} tid={ws.tid} view={view} node={node} canEdit={edit} reload={ws.refresh} meta={ws.meta}
+                onOpenGraph={() => setGuide(false)} onTest={() => { setGuide(false); setTab('test'); }} />
+            </div>
+          ) : (
+            <GraphView graph={view.graph} highlight={highlight} selectedLink={selectedLink} scopeId={sid}
+              edit={{ canEdit: edit, tid: ws.tid, ownRules: view.ownRules, reload: ws.refresh }}
+              onSelectLink={(id) => { setSelectedLink(id); setTab('rules'); }} />
+          )}
+        </div>
       </section>
 
-      {!showGuide && <aside className="hidden w-[24rem] shrink-0 flex-col border-l bg-card/50 md:flex">
+      {!showGuide && <aside className="hidden w-[26rem] shrink-0 flex-col border-l bg-card/50 md:flex">
         <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-0">
-          <TabsList className="m-3 grid grid-cols-4">
+          <TabsList className="mx-5 mt-5 mb-4 grid grid-cols-4">
             <TabsTrigger value="test">Test a scan</TabsTrigger>
             <TabsTrigger value="rules">Rules</TabsTrigger>
             <TabsTrigger value="publish">Publish</TabsTrigger>
             <TabsTrigger value="qr">QR</TabsTrigger>
           </TabsList>
-          <div className="min-h-0 flex-1 overflow-auto px-4 pb-6">
+          <div className="min-h-0 flex-1 overflow-auto px-5 pb-8">
             <TabsContent value="test"><SimulatorPanel tid={ws.tid} sid={sid} onResult={setHighlight} meta={ws.meta} /></TabsContent>
             <TabsContent value="rules">
               <EditorPanel tid={ws.tid} view={view} selectedLink={selectedLink} canEdit={edit} reload={ws.refresh} meta={ws.meta} />

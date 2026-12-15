@@ -1,6 +1,5 @@
 import React from 'react';
-import { Clock } from '@duo-icons/react';
-import { Check } from 'lucide-react';
+import { Check, Clock } from '@/components/icons.jsx';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';

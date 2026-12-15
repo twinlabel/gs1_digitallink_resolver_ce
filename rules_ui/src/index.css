@@ -1,14 +1,15 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/urbanist";
+@import "@fontsource-variable/open-sans";
+@import "@fontsource-variable/jetbrains-mono";
 
 @custom-variant dark (&:is(.dark *));
 
 /* Deck palette: blue #0000B5, ink #0B0B2E, muted #5A5F7A, lines #D5D8E6, highlight #DDE3FF, accent #4D4DD0 */
 :root {
-  --radius: 0.75rem;
-  --background: #f6f7fc;
+  --radius: 1rem;
+  --background: #f5f5f7;
   --foreground: #0b0b2e;
   --card: #ffffff;
   --card-foreground: #0b0b2e;
@@ -76,8 +77,10 @@
 }
 
 @theme inline {
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --font-sans: "Open Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Urbanist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --spacing: 0.29rem;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -117,6 +120,8 @@
 @layer base {
   * { @apply border-border outline-ring/50; }
   html { -webkit-font-smoothing: antialiased; }
+  body { line-height: 1.6; }
+  h1, h2, h3, h4, h5, h6, [data-slot$="-title"] { font-family: var(--font-heading); letter-spacing: -0.01em; }
   body { @apply bg-background text-foreground font-sans; }
   button, [role="button"] { cursor: pointer; }
   @media (prefers-reduced-motion: reduce) {
@@ -196,3 +201,24 @@
 .edit-msg { font-size: 11px; color: var(--muted-foreground); }
 .edit-msg.bad { color: #c0392b; }
 .edit-msg.ok { color: #1a7f4b; }
+
+/* ---- Icon hover motion: each icon names its motion (.ic-*); it plays when the icon or its button/link/card is hovered ---- */
+.ic { transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); transform-origin: center; --ic-hover: scale(1.18) rotate(-6deg); }
+.ic-tilt { --ic-hover: rotate(-14deg) scale(1.12); }
+.ic-turn { --ic-hover: rotate(90deg); }
+.ic-spin { --ic-hover: rotate(180deg) scale(1.08); }
+.ic-spinback { --ic-hover: rotate(-200deg); }
+.ic-right { --ic-hover: translateX(3px); }
+.ic-left { --ic-hover: translateX(-3px); }
+.ic-up { --ic-hover: translateY(-3px); }
+.ic-down { --ic-hover: translateY(3px); }
+.ic-upright { --ic-hover: translate(2px, -2px); }
+.ic-grow { --ic-hover: scale(1.25); }
+.ic-write { --ic-hover: translate(1px, -1px) rotate(-12deg); }
+.ic-launch { --ic-hover: translate(3px, -3px) rotate(0deg) scale(1.1); }
+:is(a, button:not(:disabled), [role=button], [role=menuitem], [role=tab], [role=option], [role=combobox], label, summary, .group, [data-slot=sidebar-menu-button]):hover .ic,
+.ic:hover { transform: var(--ic-hover); }
+@keyframes ic-wiggle { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 45% { transform: rotate(11deg); } 70% { transform: rotate(-7deg); } }
+:is(a, button:not(:disabled), [role=button], [role=menuitem], .group):hover .ic-wiggle,
+.ic-wiggle:hover { animation: ic-wiggle .55s ease-in-out; transform: none; }
+@media (prefers-reduced-motion: reduce) { .ic { transition: none; } .ic-wiggle { animation: none !important; } }

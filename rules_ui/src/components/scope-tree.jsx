@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Briefcase, Building, Marker, ShoppingBag } from '@duo-icons/react';
-import { ChevronRight, Search } from 'lucide-react';
+import { Briefcase, Building, ChevronRight, Marker, Search, ShoppingBag } from '@/components/icons.jsx';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/lib/workspace.jsx';
