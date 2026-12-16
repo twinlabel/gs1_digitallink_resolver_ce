@@ -9,6 +9,7 @@ import { SiteHeader } from '@/components/site-header.jsx';
 import { CommandMenu } from '@/components/command-menu.jsx';
 import { ComingSoon } from '@/components/coming-soon.jsx';
 import { OverviewPage } from '@/pages/overview.jsx';
+import { GetStartedPage } from '@/pages/get-started.jsx';
 import { StudioPage } from '@/pages/studio.jsx';
 import { ProductsPage } from '@/pages/products.jsx';
 import { PublishingPage } from '@/pages/publishing.jsx';
@@ -54,6 +55,7 @@ function Shell() {
   if (!item) body = <OverviewPage go={go} />;
   else if (!item.live) body = <ComingSoon item={item} go={go} />;
   else if (route.page === 'overview') body = <OverviewPage go={go} />;
+  else if (route.page === 'get-started') body = <GetStartedPage go={go} />;
   else if (route.page === 'studio' || route.page === 'simulator') body = <StudioPage key={route.page} page={route.page} arg={route.arg} go={go} />;
   else if (route.page === 'products') body = <ProductsPage go={go} />;
   else if (route.page === 'publishing') body = <PublishingPage go={go} />;

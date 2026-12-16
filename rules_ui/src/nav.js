@@ -7,6 +7,7 @@ export const NAV = [
     label: 'Workspace',
     items: [
       { id: 'overview', title: 'Overview', icon: Dashboard, live: true, kbd: 'G O' },
+      { id: 'get-started', title: 'Get started', icon: Clipboard, live: true },
       { id: 'studio', title: 'Rule graph', icon: Slideshow, live: true, kbd: 'G R' },
       { id: 'simulator', title: 'Scan simulator', icon: Smartphone, live: true, kbd: 'G S' },
       { id: 'livemap', title: 'Live scan map', icon: World, live: true, kbd: 'G M' },

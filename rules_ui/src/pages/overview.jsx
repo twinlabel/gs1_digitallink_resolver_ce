@@ -125,7 +125,10 @@ export function OverviewPage({ go }) {
       <PageHeader
         title={`Good to see you${ws.me ? `, ${ws.me.user.split('@')[0].replace(/^\w/, (c) => c.toUpperCase())}` : ''}`}
         description={`${ws.tree.name}: what happens when a product is scanned, and whether it is live on the resolver.`}
-        actions={<Button onClick={() => go('studio', ws.tree.id)}>Open rule graph <ArrowRight /></Button>}
+        actions={<>
+          <Button onClick={() => go('get-started')}>Get started <ArrowRight /></Button>
+          <Button variant="outline" onClick={() => go('studio', ws.tree.id)}>Open rule graph</Button>
+        </>}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
