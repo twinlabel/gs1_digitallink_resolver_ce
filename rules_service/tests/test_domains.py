@@ -41,6 +41,18 @@ class DomainGateTests(unittest.TestCase):
                             json={'settings': {'domain': 'id.a.com'}})
         self.assertEqual(r.status_code, 400)
 
+    def test_create_brand_compares_names_instead_of_empty_keys(self):
+        def create(name):
+            return self.http.post('/rules-api/tenants/retail/scopes', headers={'X-User': self.ADMIN},
+                                  json={'parent_id': 'retail', 'kind': 'brand', 'key': None, 'name': name})
+
+        created = create(' Fresh Foods ')
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.json['name'], 'Fresh Foods')
+        duplicate = create('fresh foods')
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertIn('brand', duplicate.json['error'])
+
 
 if __name__ == '__main__':
     unittest.main()
