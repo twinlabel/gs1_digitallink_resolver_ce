@@ -138,11 +138,15 @@ def create_app(store: Store | None = None, client: publisher.DataEntryClient | N
                 raise Denied(403, 'only a corporate admin can create brands')
         if kind == 'sku' and store.gtin_taken(key):
             return fail(409, 'this GTIN is already managed')
-        if any(s['parent_id'] == parent['id'] and s['kind'] == kind and s['key'] == key for s in by_id.values()):
-            return fail(409, 'already exists')
         name = (body.get('name') or key or '').strip()
         if not name:
             raise service.ValidationError('name is required')
+        siblings = (s for s in by_id.values() if s['parent_id'] == parent['id'] and s['kind'] == kind)
+        if kind == 'brand':
+            if any(s['name'].strip().lower() == name.lower() for s in siblings):
+                return fail(409, 'A brand with this name already exists in this company.')
+        elif any(s['key'] == key for s in siblings):
+            return fail(409, 'already exists')
         scope = store.create_scope(tid, kind, parent['id'], key, name, service.validate_rules(body.get('rules') or {}))
         return jsonify(scope), 201
 
