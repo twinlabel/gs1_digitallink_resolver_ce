@@ -168,3 +168,7 @@ The **QR codes** page (and the **QR** tab in the Rule graph) makes GS1 Digital L
 - **Guidelines**: a corporate admin sets a corporate guideline (optionally *mandatory*), a brand manager can set a brand guideline when it is not mandatory. Stored in the tenant/brand `settings.qr` through `PATCH .../scopes/<sid>` (`{"settings": {"qr": {"style": {...}, "enforce": true}}}`; `null` removes it). Products follow the guideline; with none (or a non-mandatory one) they can be designed freely.
 - **Export**: SVG, PNG, and a printable A4 PDF (one code, or a sheet of every product of a brand).
 - **Coming next**: unique, serialised codes (one per item).
+
+## Getting started in the dashboard
+
+Open **Get started** from Overview or the sidebar. Answer **Yes** to try an activity or **No, skip** to move on. The guide offers a demo scan, catalogue import or manual creation, corporate QR guidelines, Digital Link setup, scan testing and publishing review according to your permissions. Returning to the guide resumes the current question for your user and tenant in this browser. Answering a question never publishes a product.
