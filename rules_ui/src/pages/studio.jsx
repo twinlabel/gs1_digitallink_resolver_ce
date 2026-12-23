@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useSidebar } from '@/components/ui/sidebar';
 import { Pill } from '@/components/ui-bits.jsx';
 import { QrPanel } from '@/components/qr-panel.jsx';
@@ -29,6 +30,8 @@ export function StudioPage({ page, arg, go }) {
   const [tab, setTab] = useState(defaultTab);
   const [highlight, setHighlight] = useState([]);
   const [selectedLink, setSelectedLink] = useState(null);
+  const [browse, setBrowse] = useState(false);
+  const [inspector, setInspector] = useState(true);
 
   const sid = arg && ws.scopeById[arg] ? arg : ws.tree?.id;
   const node = sid ? ws.scopeById[sid] : null;
@@ -68,18 +71,25 @@ export function StudioPage({ page, arg, go }) {
 
   return (
     <div className="flex h-[calc(100svh-3.5rem)] min-h-0">
-      <aside className="hidden w-64 shrink-0 flex-col border-r bg-card/50 lg:flex">
+      <aside className="hidden w-[clamp(17rem,20vw,23rem)] shrink-0 flex-col border-r bg-card xl:flex">
         <div className="flex items-center justify-between px-4 pt-3">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Products</h2>
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Catalogue</h2>
           <NewScopeButton parent={node} canEdit={edit} className="h-7 px-2 text-xs" />
         </div>
         <ScopeTree selected={sid} onSelect={(id) => go(page, id)} />
       </aside>
 
       <section className="flex min-w-0 flex-1 flex-col bg-background">
-        <header className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b bg-card/70 px-8 py-4 backdrop-blur">
+        <header className="flex max-h-[45%] flex-wrap items-center gap-x-4 gap-y-2 overflow-y-auto border-b bg-card px-4 py-3">
+          <Sheet open={browse} onOpenChange={setBrowse}>
+            <SheetTrigger asChild><Button variant="outline" size="sm" className="xl:hidden">Browse catalogue</Button></SheetTrigger>
+            <SheetContent side="left" className="flex flex-col">
+              <SheetHeader><SheetTitle>Brands &amp; products</SheetTitle></SheetHeader>
+              <ScopeTree selected={sid} onSelect={(id) => { go(page, id); setBrowse(false); }} />
+            </SheetContent>
+          </Sheet>
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground [&_button]:[overflow-wrap:anywhere]">
               {view.breadcrumb.map((b, i) => (
                 <React.Fragment key={b.id}>
                   {i > 0 && <span>›</span>}
@@ -88,7 +98,7 @@ export function StudioPage({ page, arg, go }) {
               ))}
             </div>
             <div className="mt-1.5 flex items-center gap-3">
-              <h2 className="truncate text-lg font-semibold tracking-tight">{node.name}</h2>
+              <h2 className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">{node.name}</h2>
               <Pill tone="info">{KIND[node.kind]}</Pill>
             </div>
           </div>
@@ -101,7 +111,9 @@ export function StudioPage({ page, arg, go }) {
               </div>
             </div>
           )}
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {!showGuide && <Button className="hidden md:inline-flex" variant="outline" size="sm" aria-expanded={inspector}
+              onClick={() => setInspector(!inspector)}>{inspector ? 'Hide inspector' : 'Show inspector'}</Button>}
             {score && (
               <Tabs value={showGuide ? 'guide' : 'graph'} onValueChange={(v) => setGuide(v === 'guide')}>
                 <TabsList>
@@ -140,12 +152,12 @@ export function StudioPage({ page, arg, go }) {
           ) : (
             <GraphView graph={view.graph} highlight={highlight} selectedLink={selectedLink} scopeId={sid}
               edit={{ canEdit: edit, tid: ws.tid, ownRules: view.ownRules, reload: ws.refresh }}
-              onSelectLink={(id) => { setSelectedLink(id); setTab('rules'); }} />
+              onSelectLink={(id) => { setSelectedLink(id); setTab('rules'); setInspector(true); }} />
           )}
         </div>
       </section>
 
-      {!showGuide && <aside className="hidden w-[26rem] shrink-0 flex-col border-l bg-card/50 md:flex">
+      {!showGuide && inspector && <aside className="hidden w-[clamp(20rem,25vw,26rem)] shrink-0 flex-col border-l bg-card/50 md:flex">
         <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-0">
           <TabsList className="mx-5 mt-5 mb-4 grid grid-cols-4">
             <TabsTrigger value="test">Test a scan</TabsTrigger>

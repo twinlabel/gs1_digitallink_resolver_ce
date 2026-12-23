@@ -143,7 +143,7 @@ export function RuleNode({ type, data, selected }) {
   const canEditNode = ctx.canEdit && (type === 'link' || ((type === 'language' || type === 'market') && ownRefs));
   return (
     <div className={cls} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-      <Handle type="target" position={Position.Top} />
+      {type !== 'scope' && <Handle type="target" position={Position.Left} />}
       <div className="kind">{KIND_TITLE[type]}{data.isDefault ? ' · default' : ''}</div>
       <div className="label">{data.label}</div>
       {data.sub && <div className="sub">{data.sub}</div>}
@@ -160,7 +160,7 @@ export function RuleNode({ type, data, selected }) {
       {editing && type === 'link' && <Editor data={data} onClose={() => setEditing(false)} />}
       {editing && type !== 'link' && <CodeEditor type={type} data={data} onClose={() => setEditing(false)} />}
       {expanded && <div className="popover-card"><LinkPreview preview={data.preview} /></div>}
-      <Handle type="source" position={Position.Bottom} />
+      {type !== 'outcome' && <Handle type="source" position={Position.Right} />}
     </div>
   );
 }

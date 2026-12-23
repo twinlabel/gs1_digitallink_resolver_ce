@@ -95,13 +95,13 @@ export function ProductsPage({ go }) {
               const sc = scoreOf(s);
               return (
                 <TableRow key={s.id} className="group cursor-pointer" onClick={() => go('studio', s.id)}>
-                  <TableCell className="pl-5">
+                  <TableCell className="min-w-56 max-w-sm pl-5 whitespace-normal">
                     <div className="flex items-center gap-3">
                       {s.kind === 'sku'
                         ? <ProductImage tid={ws.tid} sid={s.id} has={!!v?.settings?.image_name} size={32} />
                         : <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-accent-foreground"><Icon size={16} /></span>}
                       <div>
-                        <div className="font-medium">{s.name}</div>
+                        <div className="font-medium [overflow-wrap:anywhere]">{s.name}</div>
                         {s.key && <div className="font-mono text-xs text-muted-foreground">{s.key}</div>}
                       </div>
                     </div>

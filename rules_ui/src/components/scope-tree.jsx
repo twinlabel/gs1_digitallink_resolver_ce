@@ -22,13 +22,14 @@ export function ScopeTree({ selected, onSelect }) {
   const matches = useMemo(() => {
     if (!q) return null;
     const hit = new Set();
-    const walk = (n, trail) => {
+    const walk = (n, matchedParent = false) => {
       const text = `${n.name} ${n.key || ''}`.toLowerCase();
-      const kids = n.children.map((c) => walk(c, [...trail, n.id]));
-      if (text.includes(q) || kids.some(Boolean)) { hit.add(n.id); return true; }
+      const matched = matchedParent || text.includes(q);
+      const kids = n.children.map((c) => walk(c, matched));
+      if (matched || kids.some(Boolean)) { hit.add(n.id); return true; }
       return false;
     };
-    if (ws.tree) walk(ws.tree, []);
+    if (ws.tree) walk(ws.tree);
     return hit;
   }, [q, ws.tree]);
 
@@ -47,10 +48,10 @@ export function ScopeTree({ selected, onSelect }) {
             'group flex items-center gap-1 rounded-lg pr-2 text-sm transition-colors',
             selected === node.id ? 'bg-accent font-medium text-accent-foreground' : 'hover:bg-muted',
           )}
-          style={{ paddingLeft: depth * 14 + 4 }}
+          style={{ paddingLeft: depth * 10 + 4 }}
         >
           <button
-            aria-label={open ? 'Collapse' : 'Expand'}
+            aria-label={`${open ? 'Collapse' : 'Expand'} ${label}`} aria-expanded={kids.length ? open : undefined}
             className={cn('flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground', !kids.length && 'invisible')}
             onClick={() => setClosed((c) => ({ ...c, [node.id]: open }))}
           >
@@ -59,8 +60,8 @@ export function ScopeTree({ selected, onSelect }) {
           <button className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left" onClick={() => onSelect(node.id)}>
             <Icon size={16} className={cn('shrink-0', selected === node.id ? 'text-primary' : 'text-muted-foreground')} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate">{label}</span>
-              {node.kind === 'sku' && <span className="block truncate font-mono text-[10px] text-muted-foreground">{node.key}</span>}
+              <span className="block leading-snug [overflow-wrap:anywhere]">{label}</span>
+              {node.kind === 'sku' && <span className="block break-all font-mono text-[11px] text-muted-foreground">{node.key}</span>}
             </span>
             {tone && <span className={cn('size-2 shrink-0 rounded-full', tone)} title={`${issues.length} check${issues.length === 1 ? '' : 's'}`} />}
           </button>
@@ -74,8 +75,9 @@ export function ScopeTree({ selected, onSelect }) {
     <div className="flex h-full min-h-0 flex-col">
       <div className="relative p-3 pb-2">
         <Search className="pointer-events-none absolute top-1/2 left-5.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter products…" className="h-8 pl-8 text-sm" />
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search brands, products or GTINs" placeholder="Brand, product or GTIN…" className="h-8 pl-8 text-sm" />
       </div>
+      {matches?.size === 0 && <p className="px-4 py-2 text-sm text-muted-foreground">No matching brands or products.</p>}
       <ul className="min-h-0 flex-1 space-y-0.5 overflow-auto px-2 pb-3">{ws.tree && render(ws.tree, 0)}</ul>
     </div>
   );
