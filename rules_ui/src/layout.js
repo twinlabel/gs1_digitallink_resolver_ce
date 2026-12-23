@@ -1,14 +1,14 @@
 import dagre from '@dagrejs/dagre';
 
 export const SIZES = {
-  scope: [220, 64], request: [250, 78], linktype: [200, 64], language: [190, 56], market: [200, 56],
-  fallback: [200, 64], link: [250, 76], outcome: [200, 60],
+  scope: [200, 96], request: [208, 104], linktype: [196, 132], language: [172, 106], market: [172, 106],
+  fallback: [192, 104], link: [224, 144], outcome: [184, 92],
 };
 
-// Top-to-bottom auto layout. Returns React Flow nodes/edges with positions.
+// Reserve a column for each decision and room between branches for validation badges.
 export function layout(graph) {
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: 'TB', nodesep: 20, ranksep: 46 });
+  g.setGraph({ rankdir: 'LR', nodesep: 32, ranksep: 90 });
   g.setDefaultEdgeLabel(() => ({}));
   graph.nodes.forEach((n) => {
     const [w, h] = SIZES[n.type] || [200, 60];
@@ -19,7 +19,7 @@ export function layout(graph) {
   const nodes = graph.nodes.map((n) => {
     const p = g.node(n.id);
     const [w, h] = SIZES[n.type] || [200, 60];
-    return { ...n, position: { x: p.x - w / 2, y: p.y - h / 2 } };
+    return { ...n, style: { width: w }, position: { x: p.x - w / 2, y: p.y - h / 2 } };
   });
   return { nodes, edges: graph.edges };
 }

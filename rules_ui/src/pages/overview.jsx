@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowRight, Box, CheckCircle, Rocket, ShoppingBag, Smart
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
+import { ScopeTree } from '@/components/scope-tree.jsx';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -121,15 +122,19 @@ export function OverviewPage({ go }) {
   const planned = ALL_ITEMS.filter((i) => !i.live);
 
   return (
-    <div className="rise mx-auto max-w-7xl space-y-6 p-6">
+    <div className="rise mx-auto w-full max-w-[96rem] space-y-5 p-4 sm:p-6">
+      <section className="rounded-3xl bg-[#171741] p-5 text-white sm:p-8">
+      <div className="mb-4 flex items-center gap-2 text-xs font-semibold tracking-widest text-[#c4caff] uppercase"><span className="size-2 rounded-full bg-[#acb8ff]" />Resolver workspace</div>
       <PageHeader
-        title={`Good to see you${ws.me ? `, ${ws.me.user.split('@')[0].replace(/^\w/, (c) => c.toUpperCase())}` : ''}`}
-        description={`${ws.tree.name}: what happens when a product is scanned, and whether it is live on the resolver.`}
+        className="[&_h1]:text-3xl [&_h1]:[overflow-wrap:anywhere] [&_p]:text-[#d5d8e6]"
+        title={ws.tree.name}
+        description="Browse your catalogue, follow a scan and see which products are live."
         actions={<>
-          <Button onClick={() => go('get-started')}>Get started <ArrowRight /></Button>
-          <Button variant="outline" onClick={() => go('studio', ws.tree.id)}>Open rule graph</Button>
+          <Button className="bg-white text-[#171741] hover:bg-[#dde3ff]" onClick={() => go('get-started')}>Get started <ArrowRight /></Button>
+          <Button className="bg-white/10 text-white hover:bg-white/20" onClick={() => go('studio', ws.tree.id)}>Open rule graph</Button>
         </>}
       />
+      </section>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat icon={ShoppingBag} label="Products" value={st.skus} hint={`${st.brands} brand${st.brands === 1 ? '' : 's'} · ${st.qualifiers} batch/serial level${st.qualifiers === 1 ? '' : 's'}`} />
@@ -142,14 +147,23 @@ export function OverviewPage({ go }) {
           tone={st.errors.length ? 'text-destructive' : 'text-warning'} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.5fr)]">
+        <Card className="min-w-0 gap-2">
+          <CardHeader>
+            <CardTitle>Brand catalogue</CardTitle>
+            <CardDescription>Select a brand or product to explore its rules.</CardDescription>
+          </CardHeader>
+          <div className="h-80 px-2"><ScopeTree onSelect={(id) => go('studio', id)} /></div>
+          <div className="border-t px-5 pt-3"><Button variant="ghost" onClick={() => go('products')}>View catalogue table <ArrowRight /></Button></div>
+        </Card>
         <ScanCheck go={go} />
-        <Card className="h-full">
+      </div>
+        <Card>
           <CardHeader>
             <CardTitle>Needs attention</CardTitle>
             <CardDescription>Products whose resolver state differs from the rules.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="max-h-80 space-y-2 overflow-y-auto">
             {attention.length === 0 && (
               <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed py-8 text-center text-sm text-muted-foreground">
                 <CheckCircle size={26} className="text-success" /> Everything published matches the rules.
@@ -158,7 +172,7 @@ export function OverviewPage({ go }) {
             {attention.map((a) => (
               <button key={a.key} onClick={() => go(a.page)} className="flex w-full items-center gap-3 rounded-lg border p-3 text-left transition-colors hover:bg-accent/60">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{a.name}</div>
+                  <div className="text-sm font-medium [overflow-wrap:anywhere]">{a.name}</div>
                   <div className="text-xs text-muted-foreground">Open publishing</div>
                 </div>
                 <StatePill state={a.state} />
@@ -166,7 +180,6 @@ export function OverviewPage({ go }) {
             ))}
           </CardContent>
         </Card>
-      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

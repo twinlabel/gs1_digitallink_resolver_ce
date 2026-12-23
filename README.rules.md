@@ -105,7 +105,7 @@ The UI is a dashboard shell built with React 19, Tailwind v4 and shadcn/ui (new-
 | Governance | Members & roles, Approvals, Audit log & rollback (placeholder) |
 | Admin | Bulk import (live); Standards checks, Authentication & SSO (placeholder) |
 
-Placeholder pages are marked "Soon" in the sidebar and list what is planned; they match the `TODO (coming)` items above. The Rule graph lays out top to bottom and zooms to the winning path after a test scan; opening it folds the sidebar to icons to give the graph room.
+Placeholder pages are marked "Soon" in the sidebar and list what is planned; they match the `TODO (coming)` items above. Browse the searchable brand catalogue on Overview or in the studio (use **Browse catalogue** on smaller screens). The rule graph reads left to right and zooms to the winning path after a test scan. Hide the inspector for more canvas space.
 
 Live scan map: a demo with simulated scans (no real data) of ten Pernod Ricard brands on a dotted world map. Bottles are SVG illustrations, flags come from `country-flag-icons`. `#/livemap` runs inside the dashboard; `#/livemap/screen` is a chromeless full-screen view for digital signage (Esc returns). Data lives in `src/lib/live-demo.js`.
 

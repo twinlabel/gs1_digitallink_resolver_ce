@@ -22,7 +22,7 @@ function Inner({ graph, highlight, selectedLink, onSelectLink, scopeId, edit }) 
       edges: laid.edges.map((e) => {
         const lit = on.has(e.source) && on.has(e.target);
         return {
-          ...e, type: 'smoothstep', animated: lit, className: lit ? 'on' : '',
+          ...e, type: 'default', animated: lit, className: lit ? 'on' : '',
           labelStyle: { fontSize: 11 },
           style: hasPath && !lit ? { opacity: 0.2 } : undefined,
         };
@@ -30,8 +30,13 @@ function Inner({ graph, highlight, selectedLink, onSelectLink, scopeId, edit }) 
     };
   }, [graph, highlight, selectedLink]);
 
-  // Re-frame when switching level so a new graph never opens off-screen.
-  useEffect(() => { const t = setTimeout(() => fitView({ padding: 0.2, duration: 400 }), 30); return () => clearTimeout(t); }, [scopeId, fitView]);
+  // Start at the scan, not a thumbnail of the entire flow. Controls still offer fit-to-view.
+  useEffect(() => {
+    const t = setTimeout(() => fitView({
+      nodes: [{ id: 'scope' }, { id: 'request' }], minZoom: 0.65, maxZoom: 1, padding: 0.12,
+    }), 30);
+    return () => clearTimeout(t);
+  }, [scopeId, fitView]);
 
   // A scan result zooms to the winning path so it stays readable on wide graphs.
   useEffect(() => {
